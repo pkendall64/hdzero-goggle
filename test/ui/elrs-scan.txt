@@ -1,0 +1,8 @@
+# ELRS page, and Scan Now after a scan that finds nothing
+up 8
+click
+shot elrs-row1
+press
+up 11
+click
+shot scanned

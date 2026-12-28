@@ -140,6 +140,27 @@ Emulator support for both Goggle and BoxPro is supported by setting the appropri
 `d` = wheel center press
 Use `F11` to toggle full screen where applicable.
 
+### UI screenshots
+
+The emulator can be driven from a script, without a display, to check what a UI change affects.
+The scripts are in `test/ui`; the commands are listed at the top of `src/emulator/emu_script.c`.
+
+The emulator loads its icons, fonts and translations from `/mnt/app`, so that has to point to `mkapp/app`.
+From macOS or Windows, the dev container image does this without changing the host:
+
+```
+docker build -t hdzero-emu .devcontainer
+docker run --rm -it -v "$PWD":/src -v "$PWD/mkapp/app":/mnt/app:ro -w /src hdzero-emu bash
+```
+
+Then build the emulator as above, take one set of screenshots before the change and one after, and compare them:
+
+```
+utilities/ui-shots.py run build_emu/HDZGOGGLE build_emu/before
+utilities/ui-shots.py run build_emu/HDZGOGGLE build_emu/after
+utilities/ui-shots.py compare build_emu/before build_emu/after
+```
+
 ## Support and Developer Channels
 
 Join the official Discord server here:

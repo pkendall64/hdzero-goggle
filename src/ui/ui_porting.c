@@ -11,6 +11,7 @@
 
 #ifdef EMULATOR_BUILD
 #include "SDLaccess.h"
+#include "emulator/emu_script.h"
 static void *fb1, *fb2;
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -55,6 +56,9 @@ static void hdz_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_
 
     fb_sync(&fbdev);
 #else
+    emu_script_frame(color_p, disp_drv.hor_res - DISP_OVERSCAN, disp_drv.ver_res - DISP_OVERSCAN,
+                     disp_drv.hor_res * sizeof(lv_color_t));
+
     SDL_LockMutex(global_sdl_mutex);
     SDL_Rect
         src = {

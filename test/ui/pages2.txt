@@ -1,0 +1,41 @@
+# The remaining pages, reached by rolling backwards from the first one.
+down 2
+click
+shot 18-module-or-rssi-row1
+click
+shot 18-module-or-rssi-edit
+click
+press
+down
+click
+shot 17-input-row1
+up
+shot 17-input-row2
+press
+down
+click
+shot 16-clock-row1
+up
+shot 16-clock-row2
+press
+down 2
+click
+shot 14-firmware-row1
+press
+down
+click
+shot 13-storage-row1
+up
+shot 13-storage-row2
+press
+down 2
+click
+shot 11-head-tracker-row1
+up
+shot 11-head-tracker-row2
+press
+down
+click
+shot 10-wifi-row1
+up
+shot 10-wifi-row2

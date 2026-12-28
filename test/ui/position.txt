@@ -1,0 +1,10 @@
+# OSD element position editor
+up 3
+click
+up 3
+shot osd-row4
+click
+wait 1500
+shot editor
+up
+shot editor-row2

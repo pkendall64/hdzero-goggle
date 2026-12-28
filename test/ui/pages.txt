@@ -1,0 +1,37 @@
+# Pages after entering them, with the first and second rows selected.
+up
+click
+shot 02-source-row1
+up
+shot 02-source-row2
+press
+up 2
+click
+shot 04-osd-row1
+up
+shot 04-osd-row2
+press
+up
+click
+shot 05-power-row1
+up
+shot 05-power-row2
+press
+up
+click
+shot 06-fans-row1
+up
+shot 06-fans-row2
+press
+up
+click
+shot 07-record-row1
+up
+shot 07-record-row2
+press
+up
+click
+shot 08-autoscan-row1
+up
+shot 08-autoscan-row2
+press

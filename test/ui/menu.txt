@@ -1,0 +1,39 @@
+# Every page as it appears while rolling through the main menu.
+shot 01-scan-now
+up
+shot 02-source
+up
+shot 03-image-setting
+up
+shot 04-osd
+up
+shot 05-power
+up
+shot 06-fans
+up
+shot 07-record
+up
+shot 08-autoscan
+up
+shot 09-elrs
+up
+shot 10-wifi
+up
+shot 11-head-tracker
+up
+shot 12-playback
+up
+shot 13-storage
+up
+shot 14-firmware
+up
+shot 15-focus-chart
+up
+shot 16-clock
+up
+shot 17-input
+up
+# Module Bay on the Goggle, Analog RSSI on the BoxPro and Goggle 2
+shot 18-module-or-rssi
+up
+shot 19-sleep

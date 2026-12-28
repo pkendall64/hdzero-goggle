@@ -15,6 +15,7 @@
 
 #ifdef EMULATOR_BUILD
 #include "SDLaccess.h"
+#include "emulator/emu_script.h"
 SDL_mutex *global_sdl_mutex;
 #endif
 
@@ -220,6 +221,10 @@ int main(int argc, char *argv[]) {
 
     // Head alarm
     head_alarm_init();
+
+#ifdef EMULATOR_BUILD
+    emu_script_start();
+#endif
 
     // 10. Execute main loop
     g_init_done = 1;

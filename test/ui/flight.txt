@@ -1,0 +1,8 @@
+# Controls drawn over video. There is no video in the emulator, only the overlay.
+press
+wait 1500
+shot osd
+up
+shot tuner
+up
+shot tuner-next
