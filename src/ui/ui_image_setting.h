@@ -9,25 +9,10 @@ extern "C" {
 
 #include "core/settings.h"
 
-#define IMS_CANVAS_WIDTH  430
-#define IMS_CANVAS_HEIGHT 175
-#define SLIDER_XSTART     170
-#define SLIDER_XEND       350
-#define SLIDER_WIDTH      5
-
-#define DARK        lv_color_make(0x26, 0x26, 0x26)
-// #define DARK                lv_color_make(127,127,127) //transparent
-#define DARK_GRAY   lv_color_make(0x80, 0x80, 0x80)
-#define LIGHT_WHITE lv_color_make(254, 254, 254)
-#define LIGHT_GREEN lv_color_make(0, 255, 0)
-
-#define IMS_ITEM_COUNT 7
+#define IMS_SLIDER_COUNT 5
+#define IMS_ITEM_COUNT   7 // sliders, Back and Reset All
 
 typedef struct {
-    int16_t x; // start pos
-    int16_t y;
-    uint8_t type; // 1=slider, 0=no slider
-    char title[32];
     int16_t range[2];
     int16_t value;
     uint8_t state; // 0=not selected, 1=selected, 2=slider bar selected

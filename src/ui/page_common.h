@@ -147,7 +147,7 @@ lv_obj_t *create_page_aside(lv_obj_t *title);
 
 void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row);
 
-void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, const lv_font_t *font);
+void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, int height, int bar_height, const lv_font_t *font);
 
 lv_obj_t *create_progress_bar_item(lv_obj_t *parent, int row);
 void update_slider_item_with_value(slider_group_t *slider_group, int value);
@@ -156,7 +156,7 @@ void create_btn_item(lv_obj_t *parent, const char *name, int col, int row);
 
 lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, int row, int width, int height, int col_span, lv_grid_align_t column_align, const lv_font_t *font);
 
-lv_obj_t *create_label_item_compact(lv_obj_t *parent, const char *name, int col, int row, int cols, int height, lv_text_align_t text_align, lv_grid_align_t col_align, const lv_font_t *font);
+lv_obj_t *create_label_item_compact(lv_obj_t *parent, const char *name, int row, int height, const lv_font_t *font);
 
 lv_obj_t *create_msgbox_item(const char *title, const char *message);
 
@@ -183,6 +183,8 @@ void create_select_item(panel_arr_t *arr, lv_obj_t *parent);
 void set_select_item(const panel_arr_t *arr, int row);
 void row_bar_show(lv_obj_t *bar, bool visible);
 void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text);
+void row_set_state(lv_obj_t *obj, bool selected);
+void create_slider_style(lv_obj_t *slider);
 bool rows_are_editing(const panel_arr_t *arr);
 void slider_set_editing(slider_group_t *slider_group, bool editing);
 

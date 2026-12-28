@@ -13,13 +13,35 @@
 #include "driver/screen.h"
 #include "lang/language.h"
 #include "ui/page_common.h"
+#include "ui/ui_overlay.h"
+#include "ui/ui_style.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 // locals
-static lv_obj_t *canvas_ims;
-static uint8_t canvas_buf[LV_CANVAS_BUF_SIZE_TRUE_COLOR(IMS_CANVAS_WIDTH, IMS_CANVAS_HEIGHT)];
-static lv_draw_line_dsc_t line_dsc;
-static lv_draw_label_dsc_t label_dsc;
+#define STRIP_WIDTH       1440
+#define STRIP_PAD         20
+#define STRIP_BOTTOM      78
+#define STRIP_GAP         8
+#define STRIP_BOX_HEIGHT  98
+#define STRIP_BOX_PAD     16
+#define STRIP_TEXT_TOP    16
+#define STRIP_SLIDER_TOP  70
+#define STRIP_SLIDER_SIZE 10
+#define STRIP_KEY_WIDTH   136 // Back and Reset All
+#define STRIP_KEY_PAD     4
+
+typedef struct {
+    lv_obj_t *box;
+    lv_obj_t *title;
+    lv_obj_t *value;
+    lv_obj_t *slider;
+    int16_t shown_value;
+    uint8_t shown_state;
+} strip_box_t;
+
+static lv_obj_t *strip;
+static bool strip_fhd;
+static strip_box_t strip_boxes[IMS_ITEM_COUNT];
 static ims_page_t ims_page;
 static uint8_t ims_state;
 // global
@@ -28,141 +50,190 @@ bool g_bShowIMS = false;
 ///////////////////////////////////////////////////////////////////////////////
 //
 static void ims_page_init(uint8_t *val) {
-    int16_t x = 30;
-    int16_t y = 15;
-    char buf[64];
+    static const int16_t max[IMS_SLIDER_COUNT] = {12, 78, 47, 47, 4};
 
-    ims_page.items[0].x = x;
-    ims_page.items[0].y = y;
-    ims_page.items[0].type = 1;
-    snprintf(buf, sizeof(buf), "%s:", _lang("Panel Brightness"));
-    strcpy(ims_page.items[0].title, buf);
-    ims_page.items[0].range[0] = 0;
-    ims_page.items[0].range[1] = 12;
-    ims_page.items[0].value = val[0];
-    ims_page.items[0].state = 1;
+    for (int i = 0; i < IMS_SLIDER_COUNT; i++) {
+        ims_page.items[i].range[0] = 0;
+        ims_page.items[i].range[1] = max[i];
+        ims_page.items[i].value = val[i];
+    }
     ims_page.selection = 0;
-
-    ims_page.items[1].x = x;
-    ims_page.items[1].y = y + 25;
-    ims_page.items[1].type = 1;
-    snprintf(buf, sizeof(buf), "%s:", _lang("Brightness"));
-    strcpy(ims_page.items[1].title, buf);
-    ims_page.items[1].range[0] = 0;
-    ims_page.items[1].range[1] = 78;
-    ims_page.items[1].value = val[1];
-    ims_page.items[1].state = 0;
-
-    ims_page.items[2].x = x;
-    ims_page.items[2].y = y + 50;
-    ims_page.items[2].type = 1;
-    snprintf(buf, sizeof(buf), "%s:", _lang("Saturation"));
-    strcpy(ims_page.items[2].title, buf);
-    ims_page.items[2].range[0] = 0;
-    ims_page.items[2].range[1] = 47;
-    ims_page.items[2].value = val[2];
-    ims_page.items[2].state = 0;
-
-    ims_page.items[3].x = x;
-    ims_page.items[3].y = y + 75;
-    ims_page.items[3].type = 1;
-    snprintf(buf, sizeof(buf), "%s:", _lang("Contrast"));
-    strcpy(ims_page.items[3].title, buf);
-    ims_page.items[3].range[0] = 0;
-    ims_page.items[3].range[1] = 47;
-    ims_page.items[3].value = val[3];
-    ims_page.items[3].state = 0;
-
-    ims_page.items[4].x = x;
-    ims_page.items[4].y = y + 100;
-    ims_page.items[4].type = 1;
-    snprintf(buf, sizeof(buf), "%s %s:", _lang("Panel"), _lang("Auto Off"));
-    strcpy(ims_page.items[4].title, buf);
-    ims_page.items[4].range[0] = 0;
-    ims_page.items[4].range[1] = 4;
-    ims_page.items[4].value = val[4];
-    ims_page.items[4].state = 0;
-
-    ims_page.items[5].x = x;
-    ims_page.items[5].y = y + 125;
-    ims_page.items[5].type = 0;
-    snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
-    strcpy(ims_page.items[5].title, buf);
-    ims_page.items[5].state = 0;
-
-    ims_page.items[6].x = x + 200;
-    ims_page.items[6].y = y + 125;
-    ims_page.items[6].type = 0;
-    snprintf(buf, sizeof(buf), "%s", _lang("Reset All"));
-    strcpy(ims_page.items[6].title, buf);
-    ims_page.items[6].state = 0;
+    ims_page.items[0].state = 1;
 }
 
-static void show_ims_slider(uint8_t index) {
-    ims_slider_t *p_slider = &ims_page.items[index];
+static lv_obj_t *create_strip_label(lv_obj_t *box, const char *text) {
+    lv_obj_t *label = lv_label_create(box);
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_font(label, overlay_font(24), 0);
+    lv_obj_add_style(label, &style_row_text, STATE_ROW);
+    return label;
+}
 
-    char buf[32];
-    lv_point_t points[2];
+static lv_coord_t text_width(const char *text) {
+    lv_point_t size;
+    lv_txt_get_size(&size, text, overlay_font(24), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
+}
 
-    if (p_slider->state == 0) { // 0=not selected, 1=selected, 2=slider bar selected
-        label_dsc.color = DARK_GRAY;
-        line_dsc.color = DARK_GRAY;
-    } else if (p_slider->state == 1) {
-        label_dsc.color = LIGHT_WHITE;
-        line_dsc.color = LIGHT_WHITE;
-    } else {
-        label_dsc.color = LIGHT_WHITE;
-        line_dsc.color = LIGHT_GREEN;
+static lv_coord_t longest_word_width(const char *text) {
+    char words[64];
+    snprintf(words, sizeof(words), "%s", text);
+    for (char *c = words; *c; c++) {
+        if (*c == ' ')
+            *c = '\n';
+    }
+    return text_width(words);
+}
+
+// All sliders are equally wide, unless the language has a name that needs more.
+// Returns the sum of the widths.
+static lv_coord_t strip_widths(const char *const *titles, lv_coord_t *widths) {
+    lv_coord_t left = overlay_px(STRIP_WIDTH) - 2 * overlay_px(STRIP_PAD) - (IMS_ITEM_COUNT - 1) * overlay_px(STRIP_GAP);
+    lv_coord_t total = 0;
+    lv_coord_t needed = 0;
+    lv_coord_t widest = 0;
+    char minutes[32];
+
+    for (int i = IMS_SLIDER_COUNT; i < IMS_ITEM_COUNT; i++) {
+        widths[i] = LV_MAX(overlay_px(STRIP_KEY_WIDTH), longest_word_width(titles[i]) + 4 * overlay_px(STRIP_KEY_PAD));
+        left -= widths[i];
+        total += widths[i];
     }
 
-    lv_canvas_draw_text(canvas_ims, p_slider->x, p_slider->y, 200, &label_dsc, p_slider->title);
-    if (p_slider->type == 0) {
-        return;
+    snprintf(minutes, sizeof(minutes), "7 %s", _lang("min"));
+    for (int i = 0; i < IMS_SLIDER_COUNT; i++) {
+        const lv_coord_t value = i < IMS_SLIDER_COUNT - 1 ? text_width("88") : LV_MAX(text_width(minutes), text_width(_lang("Never")));
+        widths[i] = text_width(titles[i]) + value + overlay_px(2 * STRIP_BOX_PAD + STRIP_GAP) + 4;
+        needed += widths[i];
+        widest = LV_MAX(widest, widths[i]);
     }
 
-    switch (index) {
-    case 4: { // auto off
-        if (p_slider->value == 4)
-            snprintf(buf, sizeof(buf), "%s", _lang("Never"));
-        else
-            snprintf(buf, sizeof(buf), "%d %s", (p_slider->value << 1) + 1, _lang("min"));
-        break;
+    const lv_coord_t equal = left / IMS_SLIDER_COUNT;
+    const lv_coord_t spare = LV_MAX(left - needed, 0) / IMS_SLIDER_COUNT;
+    for (int i = 0; i < IMS_SLIDER_COUNT; i++) {
+        widths[i] = widest <= equal ? equal : widths[i] + spare;
+        total += widths[i];
+    }
+    return total;
+}
+
+static void create_strip(void) {
+    const char *titles[IMS_ITEM_COUNT] = {
+        _lang("Panel"),
+        _lang("Brightness"),
+        _lang("Saturation"),
+        _lang("Contrast"),
+        _lang("Auto Off"),
+        _lang("Back"),
+        _lang("Reset All"),
+    };
+    const lv_coord_t gap = overlay_px(STRIP_GAP);
+    const lv_coord_t pad = overlay_px(STRIP_PAD);
+    lv_coord_t widths[IMS_ITEM_COUNT];
+    const lv_coord_t inner_width = strip_widths(titles, widths) + (IMS_ITEM_COUNT - 1) * gap;
+    lv_coord_t x = 0;
+
+    if (strip) {
+        lv_obj_del(strip);
+    }
+    strip_fhd = overlay_is_fhd();
+    strip = overlay_create_panel(STRIP_WIDTH, STRIP_PAD);
+    lv_obj_set_width(strip, inner_width + 2 * pad);
+    overlay_place(strip, 0, overlay_px(STRIP_BOTTOM));
+
+    for (int i = 0; i < IMS_ITEM_COUNT; i++) {
+        strip_box_t *item = &strip_boxes[i];
+        const bool is_slider = i < IMS_SLIDER_COUNT;
+        const lv_coord_t width = widths[i];
+
+        item->shown_value = -1;
+        item->shown_state = 0;
+
+        item->box = lv_obj_create(strip);
+        lv_obj_remove_style_all(item->box);
+        lv_obj_clear_flag(item->box, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(item->box, x, 0);
+        lv_obj_set_size(item->box, width, overlay_px(STRIP_BOX_HEIGHT));
+        lv_obj_add_style(item->box, &style_select, STATE_ROW);
+        lv_obj_add_style(item->box, &style_highlight_bg, STATE_EDIT);
+        lv_obj_set_style_radius(item->box, overlay_px(OVERLAY_BOX_RADIUS), 0);
+        lv_obj_set_style_radius(item->box, overlay_px(OVERLAY_BOX_RADIUS), STATE_ROW);
+        lv_obj_set_style_pad_hor(item->box, overlay_px(is_slider ? STRIP_BOX_PAD : STRIP_KEY_PAD), 0);
+        x += width + gap;
+
+        item->title = create_strip_label(item->box, titles[i]);
+        if (is_slider) {
+            lv_obj_set_pos(item->title, 0, overlay_px(STRIP_TEXT_TOP));
+            lv_label_set_long_mode(item->title, LV_LABEL_LONG_DOT);
+
+            item->value = create_strip_label(item->box, "");
+            lv_obj_align(item->value, LV_ALIGN_TOP_RIGHT, 0, overlay_px(STRIP_TEXT_TOP));
+
+            item->slider = lv_slider_create(item->box);
+            create_slider_style(item->slider);
+            lv_slider_set_range(item->slider, ims_page.items[i].range[0], ims_page.items[i].range[1]);
+            lv_obj_set_size(item->slider, lv_pct(100), overlay_px(STRIP_SLIDER_SIZE));
+            lv_obj_set_pos(item->slider, 0, overlay_px(STRIP_SLIDER_TOP));
+        } else {
+            lv_obj_set_width(item->title, lv_pct(100));
+            lv_obj_set_style_text_align(item->title, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_center(item->title);
+        }
+    }
+}
+
+static void update_strip_box(int index) {
+    strip_box_t *item = &strip_boxes[index];
+    const ims_slider_t *setting = &ims_page.items[index];
+
+    if (index < IMS_SLIDER_COUNT && item->shown_value != setting->value) {
+        item->shown_value = setting->value;
+        if (index < IMS_SLIDER_COUNT - 1) {
+            lv_label_set_text_fmt(item->value, "%d", setting->value);
+        } else if (setting->value == setting->range[1]) {
+            lv_label_set_text(item->value, _lang("Never"));
+        } else {
+            lv_label_set_text_fmt(item->value, "%d %s", setting->value * 2 + 1, _lang("min"));
+        }
+        lv_slider_set_value(item->slider, setting->value, LV_ANIM_OFF);
+
+        // The value comes first, the name gets what is left
+        lv_obj_update_layout(item->box);
+        lv_obj_set_size(item->title, lv_obj_get_content_width(item->box) - lv_obj_get_width(item->value) - overlay_px(STRIP_GAP),
+                        lv_font_get_line_height(overlay_font(24)));
     }
 
-    default:
-        snprintf(buf, sizeof(buf), "%d", p_slider->value);
-        break;
+    // 0=not selected, 1=selected, 2=being adjusted
+    if (item->shown_state != setting->state) {
+        item->shown_state = setting->state;
+        row_set_state(item->box, setting->state != 0);
+        if (setting->state == 2) {
+            lv_obj_add_state(item->box, STATE_EDIT);
+            lv_obj_add_state(item->slider, STATE_EDIT);
+        } else {
+            lv_obj_clear_state(item->box, STATE_EDIT);
+            if (item->slider) {
+                lv_obj_clear_state(item->slider, STATE_EDIT);
+            }
+        }
     }
-
-    lv_canvas_draw_text(canvas_ims, 340 + p_slider->x, p_slider->y, 200, &label_dsc, buf);
-
-    line_dsc.width = 3;
-    points[0].x = SLIDER_XSTART;
-    points[1].x = SLIDER_XEND;
-    points[0].y = points[1].y = p_slider->y + 6;
-    lv_canvas_draw_line(canvas_ims, points, 2, &line_dsc);
-
-    line_dsc.width = 12;
-    points[0].y = points[1].y = p_slider->y + 6;
-    points[0].x = SLIDER_XSTART + p_slider->value * (SLIDER_XEND - SLIDER_XSTART - SLIDER_WIDTH) / (p_slider->range[1] - p_slider->range[0]);
-    points[1].x = points[0].x + SLIDER_WIDTH;
-    lv_canvas_draw_line(canvas_ims, points, 2, &line_dsc);
 }
 
 void ims_update() {
     if (!g_bShowIMS) {
-        lv_obj_add_flag(canvas_ims, LV_OBJ_FLAG_HIDDEN);
+        if (strip) {
+            overlay_show(strip, false);
+        }
         return;
     }
 
-    // Clear background
-    lv_obj_clear_flag(canvas_ims, LV_OBJ_FLAG_HIDDEN);
-    lv_canvas_fill_bg(canvas_ims, DARK, LV_OPA_COVER);
-
-    // Draw each items
-    for (uint8_t i = 0; i < IMS_ITEM_COUNT; i++) {
-        show_ims_slider(i);
+    if (!strip || strip_fhd != overlay_is_fhd()) {
+        create_strip();
     }
+    for (int i = 0; i < IMS_ITEM_COUNT; i++) {
+        update_strip_box(i);
+    }
+    overlay_show(strip, true);
 }
 
 void ims_init(void) {
@@ -174,15 +245,6 @@ void ims_init(void) {
     defs[3] = g_setting.image.contrast;
     defs[4] = g_setting.image.auto_off;
 
-    canvas_ims = lv_canvas_create(lv_scr_act());
-    lv_obj_clear_flag(canvas_ims, LV_OBJ_FLAG_SCROLLABLE);
-
-    lv_canvas_set_buffer(canvas_ims, canvas_buf, IMS_CANVAS_WIDTH, IMS_CANVAS_HEIGHT, LV_IMG_CF_TRUE_COLOR);
-    lv_obj_align(canvas_ims, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_add_flag(canvas_ims, LV_OBJ_FLAG_HIDDEN);
-    lv_draw_line_dsc_init(&line_dsc);
-    lv_draw_label_dsc_init(&label_dsc);
-    label_dsc.font = UI_MENU_LABEL_FONT;
     ims_page_init(defs);
     g_bShowIMS = false;
 

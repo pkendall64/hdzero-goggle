@@ -81,7 +81,7 @@ static void row_bar_reset_color(lv_obj_t *bar) {
     lv_obj_remove_local_style_prop(bar, LV_STYLE_BG_COLOR, LV_PART_MAIN);
 }
 
-static void row_set_state(lv_obj_t *obj, bool selected) {
+void row_set_state(lv_obj_t *obj, bool selected) {
     if (selected) {
         lv_obj_add_state(obj, STATE_ROW);
     } else {
@@ -208,19 +208,15 @@ lv_obj_t *create_msgbox_item(const char *title, const char *message) {
     return msgbox;
 }
 
-lv_obj_t *create_label_item_compact(lv_obj_t *parent, const char *name, int col, int row, int cols, int height, lv_text_align_t text_align, lv_grid_align_t col_align, const lv_font_t *font) {
+lv_obj_t *create_label_item_compact(lv_obj_t *parent, const char *name, int row, int height, const lv_font_t *font) {
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, name);
     lv_obj_set_style_text_font(label, font, 0);
-    lv_obj_set_style_text_align(label, text_align, 0);
     lv_obj_set_style_pad_top(label, (height - lv_font_get_line_height(font)) >> 1, 0);
     lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(label, UI_PAGE_LABEL_COMPACT_SIZE(cols), height);
-
-    lv_label_set_recolor(label, true);
+    lv_obj_set_height(label, height);
     lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
-
-    lv_obj_set_grid_cell(label, col_align, col, cols,
+    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_STRETCH, 1, 4,
                          LV_GRID_ALIGN_CENTER, row, 1);
     return label;
 }
@@ -269,7 +265,7 @@ lv_obj_t *create_note_item(lv_obj_t *parent, const char *text, int row) {
     return label;
 }
 
-static void create_slider_style(lv_obj_t *slider) {
+void create_slider_style(lv_obj_t *slider) {
     lv_obj_remove_style_all(slider);
     lv_obj_add_style(slider, &style_silder_main, LV_PART_MAIN);
     lv_obj_add_style(slider, &style_slider_main_row, LV_PART_MAIN | STATE_ROW);
@@ -279,40 +275,23 @@ static void create_slider_style(lv_obj_t *slider) {
     lv_obj_add_style(slider, &style_slider_disabled, LV_PART_INDICATOR | STATE_DISABLED);
 }
 
-void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, const lv_font_t *font) {
-    slider_group->name = lv_label_create(parent);
-    lv_label_set_text(slider_group->name, name);
-    lv_obj_set_style_text_font(slider_group->name, font, 0);
-    lv_obj_set_style_text_align(slider_group->name, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(slider_group->name, lv_font_get_line_height(font) >> 1, 0);
-    lv_label_set_long_mode(slider_group->name, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(slider_group->name, UI_PAGE_SLIDER_COMPACT_SIZE);
-    lv_obj_set_grid_cell(slider_group->name, LV_GRID_ALIGN_START, 1, 1,
+void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, int height, int bar_height, const lv_font_t *font) {
+    slider_group->name = create_label_item_compact(parent, name, row, height, font);
+    lv_obj_set_grid_cell(slider_group->name, LV_GRID_ALIGN_STRETCH, 1, 1,
                          LV_GRID_ALIGN_CENTER, row, 1);
-    lv_obj_set_style_text_color(slider_group->name, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
 
     slider_group->slider = lv_slider_create(parent);
-
     create_slider_style(slider_group->slider);
-    lv_obj_set_size(slider_group->slider, 0, UI_SLIDER_COMPACT);
+    lv_obj_set_size(slider_group->slider, 0, bar_height);
     lv_slider_set_range(slider_group->slider, 0, range);
-    lv_slider_set_value(slider_group->slider, default_value, LV_ANIM_OFF);
     lv_obj_set_grid_cell(slider_group->slider, LV_GRID_ALIGN_STRETCH, 2, 2,
                          LV_GRID_ALIGN_CENTER, row, 1);
 
-    slider_group->label = lv_label_create(parent);
-    char buf[25];
-    memset(buf, 0, sizeof(buf));
-    snprintf(buf, sizeof(buf), "%d", default_value);
-    lv_label_set_text(slider_group->label, buf);
-    lv_obj_set_style_text_font(slider_group->label, font, 0);
-    lv_obj_set_style_text_align(slider_group->label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(slider_group->label, lv_font_get_line_height(font) >> 1, 0);
-    lv_label_set_long_mode(slider_group->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(slider_group->label, UI_PAGE_SLIDER_COMPACT_GROUP_SIZE);
-    lv_obj_set_grid_cell(slider_group->label, LV_GRID_ALIGN_START, 4, 1,
+    slider_group->label = create_label_item_compact(parent, "", row, height, font);
+    lv_obj_set_style_text_align(slider_group->label, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_grid_cell(slider_group->label, LV_GRID_ALIGN_STRETCH, 4, 1,
                          LV_GRID_ALIGN_CENTER, row, 1);
-    lv_obj_set_style_text_color(slider_group->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
+    update_slider_item_with_value(slider_group, default_value);
 }
 
 void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row) {
@@ -505,14 +484,8 @@ void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int
     btn_group->valid = count;
     btn_group->current = 0;
 
-    btn_group->label = lv_label_create(parent);
-    lv_label_set_text(btn_group->label, name);
-    lv_obj_set_style_text_font(btn_group->label, font, 0);
-    lv_obj_set_style_text_align(btn_group->label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(btn_group->label, 10, 0);
-    lv_label_set_long_mode(btn_group->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(btn_group->label, UI_PAGE_BUTTON_COMPACT_SIZE, height);
-    lv_obj_set_grid_cell(btn_group->label, LV_GRID_ALIGN_START, 1, 1,
+    btn_group->label = create_label_item_compact(parent, name, row, height, font);
+    lv_obj_set_grid_cell(btn_group->label, LV_GRID_ALIGN_STRETCH, 1, 1,
                          LV_GRID_ALIGN_CENTER, row, 1);
 
     const char *names[] = {name0, name1, name2, name3};

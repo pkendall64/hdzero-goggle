@@ -15,10 +15,18 @@
 #include "log/log.h"
 #include "ui/page_common.h"
 #include "ui/page_osd.h"
+#include "ui/ui_overlay.h"
+#include "ui/ui_porting.h"
 #include "util/math.h"
 
-#define CANVAS_WIDTH  445
-#define CANVAS_HEIGHT 365
+// sizes on a 1080p screen
+#define EDITOR_WIDTH        880
+#define EDITOR_PAD          20
+#define EDITOR_TITLE_HEIGHT 60
+#define EDITOR_ROW_HEIGHT   56
+#define EDITOR_ROW_PAD      24
+#define EDITOR_SLIDER_SIZE  10
+#define EDITOR_MARGIN       40 // to the edge of the screen, when it has to move aside
 
 #define OSD_ELEMENT_MIN_X_POS 0
 #define OSD_ELEMENT_MAX_X_POS 1280
@@ -64,10 +72,12 @@ typedef struct {
 static bool show_osd_element_pos_ui = false;
 
 // elements making up the ui
-static lv_coord_t col_dsc[] = {10, 95, 120, 120, 60, 30, LV_GRID_TEMPLATE_LAST};
-static lv_coord_t row_dsc[] = {40, 40, 40, 40, 40, 30, 30, 30, 30, LV_GRID_TEMPLATE_LAST};
+static lv_coord_t col_dsc[7];
+static lv_coord_t row_dsc[ROW_COUNT + 1];
 static panel_arr_t ui_selection_panel = {.cur = 0, .max = ROW_COUNT};
 static lv_obj_t *ui_root_container;
+static bool ui_is_fhd;      // the screen the ui was made for
+static int ui_offset_x = 0; // from the middle of the screen
 static btn_group_t btn_group_osd_mode;
 static lv_obj_t *dropdown_osd_element;
 static btn_group_t btn_group_osd_show_element;
@@ -186,6 +196,8 @@ static int persist_all_osd_element_settings(const setting_osd_t *settings_to_per
 static void update_ui() {
     const setting_osd_goggle_element_t *element = get_selected_osd_element_setting_entry();
 
+    osd_preview_select(lv_dropdown_get_selected(dropdown_osd_element));
+
     btn_group_set_sel(&btn_group_osd_mode, g_setting.osd.embedded_mode);
 
     btn_group_set_sel(&btn_group_osd_show_element, !element->show);
@@ -209,13 +221,11 @@ static void reset_all_osd_elements_reset_label_text() {
 
 static void save_osd_elements_reset_label_text() {
     row_set_message(label_save_osd_elements, ROW_TONE_NONE, _lang("Save changes"));
-    lv_obj_set_style_text_font(label_save_osd_elements, UI_PAGE_TEXT_FONT, 0);
     save_changes_confirm = CONFIRMATION_UNCONFIRMED;
 }
 
 static void cancel_osd_elements_reset_label_text() {
     row_set_message(label_cancel_osd_elements, ROW_TONE_NONE, _lang("Cancel"));
-    lv_obj_set_style_text_font(label_cancel_osd_elements, UI_PAGE_TEXT_FONT, 0);
     cancel_changes_confirm = CONFIRMATION_UNCONFIRMED;
 }
 
@@ -439,7 +449,6 @@ static int ui_handle_click() {
             return 1;
         }
 
-        lv_obj_set_style_text_font(label_cancel_osd_elements, UI_PAGE_LABEL_FONT, 0);
         snprintf(buf, sizeof(buf), "%s/%s", _lang("click to confirm"), _lang("scroll to cancel"));
         row_set_message(label_cancel_osd_elements, ROW_TONE_CONFIRM, buf);
         cancel_changes_confirm = CONFIRMATION_CONFIRMED;
@@ -457,7 +466,6 @@ static int ui_handle_click() {
             return 1;
         }
 
-        lv_obj_set_style_text_font(label_save_osd_elements, UI_PAGE_LABEL_FONT, 0);
         snprintf(buf, sizeof(buf), "%s/%s", _lang("click to confirm"), _lang("scroll to cancel"));
         row_set_message(label_save_osd_elements, ROW_TONE_CONFIRM, buf);
         save_changes_confirm = CONFIRMATION_CONFIRMED;
@@ -524,67 +532,118 @@ static void reset_ui() {
     update_ui();
 }
 
-void ui_osd_element_pos_init(void) {
-    char buf[128];
-    ui_root_container = lv_obj_create(lv_scr_act());
-    lv_obj_add_flag(ui_root_container, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_size(ui_root_container, CANVAS_WIDTH, CANVAS_HEIGHT);
-    lv_obj_align(ui_root_container, LV_ALIGN_BOTTOM_MID, 0, -50);
-    lv_obj_set_layout(ui_root_container, LV_LAYOUT_GRID);
-    lv_obj_clear_flag(ui_root_container, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_style(ui_root_container, &style_context, LV_PART_MAIN);
-    lv_obj_set_style_pad_column(ui_root_container, 0, 0);
-    lv_obj_set_style_grid_column_dsc_array(ui_root_container, col_dsc, 0);
-    lv_obj_set_style_grid_row_dsc_array(ui_root_container, row_dsc, 0);
-    create_select_item(&ui_selection_panel, ui_root_container);
+static void create_ui() {
+    const lv_font_t *font = overlay_font(24);
+    const lv_coord_t height = overlay_px(EDITOR_ROW_HEIGHT);
+    const lv_coord_t pad = overlay_px(EDITOR_ROW_PAD);
+    const lv_coord_t slider_width = overlay_px(380);
+    const lv_coord_t value_width = overlay_px(132);
+    const lv_coord_t width = overlay_px(EDITOR_WIDTH) - 2 * overlay_px(EDITOR_PAD);
+
+    if (ui_root_container)
+        lv_obj_del(ui_root_container);
+
+    ui_is_fhd = overlay_is_fhd();
+    ui_offset_x = 0;
+
+    col_dsc[0] = pad;
+    col_dsc[1] = width - slider_width - value_width - 2 * pad;
+    col_dsc[2] = slider_width / 2;
+    col_dsc[3] = slider_width / 2;
+    col_dsc[4] = value_width;
+    col_dsc[5] = pad;
+    col_dsc[6] = LV_GRID_TEMPLATE_LAST;
+    for (int i = 0; i < ROW_COUNT; i++)
+        row_dsc[i] = height;
+    row_dsc[ROW_COUNT] = LV_GRID_TEMPLATE_LAST;
+
+    ui_root_container = overlay_create_panel(EDITOR_WIDTH, EDITOR_PAD);
+
+    lv_obj_t *title = lv_label_create(ui_root_container);
+    lv_label_set_text(title, _lang("Adjust OSD Elements"));
+    lv_obj_set_style_text_font(title, overlay_font(32), 0);
+    lv_obj_set_pos(title, pad, overlay_px(4));
+
+    lv_obj_t *rows = lv_obj_create(ui_root_container);
+    lv_obj_remove_style_all(rows);
+    lv_obj_clear_flag(rows, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(rows, 0, overlay_px(EDITOR_TITLE_HEIGHT));
+    lv_obj_set_size(rows, width, height * ROW_COUNT);
+    lv_obj_set_layout(rows, LV_LAYOUT_GRID);
+    lv_obj_set_style_grid_column_dsc_array(rows, col_dsc, 0);
+    lv_obj_set_style_grid_row_dsc_array(rows, row_dsc, 0);
+    create_select_item(&ui_selection_panel, rows);
 
     // create all elements
-    create_btn_group_item_compact(&btn_group_osd_mode, ui_root_container, 2, _lang("Mode"), "4x3", "16x9", "", "", ROW_OSD_MODE, 40, UI_OSD_TEXT_FONT);
+    create_btn_group_item_compact(&btn_group_osd_mode, rows, 2, _lang("Mode"), "4x3", "16x9", "", "", ROW_OSD_MODE, height, font);
 
-    snprintf(buf, sizeof(buf), "%s: ", _lang("Element"));
-    create_label_item_compact(ui_root_container, buf, 1, ROW_OSD_ELEMENT, 1, 40, LV_TEXT_ALIGN_LEFT, LV_GRID_ALIGN_START, UI_OSD_TEXT_FONT);
+    lv_obj_t *label = create_label_item_compact(rows, _lang("Element"), ROW_OSD_ELEMENT, height, font);
+    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_STRETCH, 1, 1, LV_GRID_ALIGN_CENTER, ROW_OSD_ELEMENT, 1);
     fill_osd_elements_str();
-    dropdown_osd_element = create_dropdown_item(ui_root_container, osd_elements_str, 2, ROW_OSD_ELEMENT, 160, 30, 2, LV_GRID_ALIGN_STRETCH, UI_OSD_TEXT_FONT);
+    dropdown_osd_element = create_dropdown_item(rows, osd_elements_str, 2, ROW_OSD_ELEMENT, overlay_px(360), overlay_px(44), 3, LV_GRID_ALIGN_END, font);
 
-    create_btn_group_item_compact(&btn_group_osd_show_element, ui_root_container, 2, _lang("Show"), _lang("Yes"), _lang("No"), "", "", ROW_OSD_SHOW_ELEMENT, 40, UI_OSD_TEXT_FONT);
-    create_slider_item_compact(&slider_group_osd_element_pos_x, ui_root_container, _lang("Pos-X"), OSD_ELEMENT_MAX_X_POS, 0, ROW_OSD_ELEMENT_POS_X, UI_OSD_TEXT_FONT);
-    create_slider_item_compact(&slider_group_osd_element_pos_y, ui_root_container, _lang("Pos-Y"), OSD_ELEMENT_MAX_Y_POS, 0, ROW_OSD_ELEMENT_POS_Y, UI_OSD_TEXT_FONT);
-    label_save_osd_elements = create_label_item_compact(ui_root_container, _lang("Save changes"), 0, ROW_SAVE, 5, 40, LV_TEXT_ALIGN_CENTER, LV_GRID_ALIGN_CENTER, UI_OSD_TEXT_FONT);
-    label_cancel_osd_elements = create_label_item_compact(ui_root_container, _lang("Cancel"), 0, ROW_CANCEL, 5, 40, LV_TEXT_ALIGN_CENTER, LV_GRID_ALIGN_CENTER, UI_OSD_TEXT_FONT);
-    label_reset_all_osd_elements = create_label_item_compact(ui_root_container, _lang("Reset all elements (both modes)"), 0, ROW_RESET_ELEMENTS, 5, 30, LV_TEXT_ALIGN_CENTER, LV_GRID_ALIGN_CENTER, UI_PAGE_LABEL_FONT);
+    create_btn_group_item_compact(&btn_group_osd_show_element, rows, 2, _lang("Show"), _lang("Yes"), _lang("No"), "", "", ROW_OSD_SHOW_ELEMENT, height, font);
+    create_slider_item_compact(&slider_group_osd_element_pos_x, rows, _lang("Pos-X"), OSD_ELEMENT_MAX_X_POS, 0, ROW_OSD_ELEMENT_POS_X, height, overlay_px(EDITOR_SLIDER_SIZE), font);
+    create_slider_item_compact(&slider_group_osd_element_pos_y, rows, _lang("Pos-Y"), OSD_ELEMENT_MAX_Y_POS, 0, ROW_OSD_ELEMENT_POS_Y, height, overlay_px(EDITOR_SLIDER_SIZE), font);
+    label_save_osd_elements = create_label_item_compact(rows, _lang("Save changes"), ROW_SAVE, height, font);
+    label_cancel_osd_elements = create_label_item_compact(rows, _lang("Cancel"), ROW_CANCEL, height, font);
+    label_reset_all_osd_elements = create_label_item_compact(rows, _lang("Reset all elements (both modes)"), ROW_RESET_ELEMENTS, height, font);
+}
 
-    // make the menu semi-transparent
-    lv_obj_set_style_bg_opa(ui_root_container, LV_OPA_90, 0);
+// The panel must not hide the element that is being positioned.
+static void move_out_of_the_way() {
+    const int free_width = (overlay_width() - overlay_px(EDITOR_WIDTH)) / 2;
+    const int height = overlay_px(2 * EDITOR_PAD + EDITOR_TITLE_HEIGHT + EDITOR_ROW_HEIGHT * ROW_COUNT);
+    const int free_height = (overlay_height() - height) / 2;
+    const int gap = overlay_px(16);
+    lv_area_t area;
+    int offset = 0;
 
-    // set menu selections
-    update_ui();
+    if (osd_preview_get_area(&area) &&
+        area.x2 + gap > free_width && area.x1 - gap < overlay_width() - free_width &&
+        area.y2 + gap > free_height && area.y1 - gap < overlay_height() - free_height) {
+        offset = free_width - overlay_px(EDITOR_MARGIN);
+        if (area.x1 + area.x2 > overlay_width())
+            offset = -offset;
+    }
 
+    if (offset != ui_offset_x) {
+        ui_offset_x = offset;
+        lv_obj_align(ui_root_container, LV_ALIGN_CENTER, offset - DISP_OVERSCAN / 2, -DISP_OVERSCAN / 2);
+    }
+}
+
+void ui_osd_element_pos_init(void) {
     // create timers
     reset_all_osd_elements_timer = lv_timer_create(reset_all_osd_elements_timer_cb, 3000, NULL);
     lv_timer_pause(reset_all_osd_elements_timer);
 
     // init slider scroll acceleration vars
     slider_scroll_last_tick = lv_tick_get();
-
-    // set initial ui state
-    ui_cur_row = ROW_OSD_MODE;
-    ui_state = UI_STATE_SCROLL;
-    ui_set_selection(ui_cur_row);
 }
 
 void ui_osd_element_pos_on_enter() {
     ui_osd_el_pos_unchanged_settings = g_setting.osd;
 
+    create_ui();
     reset_ui();
 
     show_osd_element_pos_ui = true;
 }
 
 void ui_osd_element_pos_update() {
-    if (show_osd_element_pos_ui)
-        lv_obj_clear_flag(ui_root_container, LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(ui_root_container, LV_OBJ_FLAG_HIDDEN);
+    if (!ui_root_container)
+        return;
+
+    if (show_osd_element_pos_ui) {
+        // the video changed between 720p and 1080p
+        if (ui_is_fhd != overlay_is_fhd()) {
+            create_ui();
+            reset_ui();
+        }
+        move_out_of_the_way();
+    }
+    overlay_show(ui_root_container, show_osd_element_pos_ui);
 }
 
 void ui_osd_element_pos_cancel_and_hide() {

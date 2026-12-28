@@ -56,6 +56,7 @@
 #include "ui/ui_main_menu.h"
 #include "ui/ui_osd_element_pos.h"
 #include "ui/ui_porting.h"
+#include "ui/ui_tuner.h"
 
 #include "module/module.h"
 
@@ -107,6 +108,7 @@ void exit_tune_channel() {
 
 void tune_channel(uint8_t action) {
     static uint8_t channel = 0;
+    bool vtx_switched = false;
 
     if (g_setting.ease.no_dial)
         return;
@@ -173,6 +175,7 @@ void tune_channel(uint8_t action) {
                 hdzero_switch_channel(g_setting.scan.channel - 1);
                 if (action == DIAL_KEY_PRESS) {
                     msp_channel_update();
+                    vtx_switched = true;
                 }
             }
         } else if (g_source_info.source == SOURCE_AV_MODULE) {
@@ -187,12 +190,14 @@ void tune_channel(uint8_t action) {
 #endif
                 if (action == DIAL_KEY_PRESS) {
                     msp_channel_update();
+                    vtx_switched = true;
                 }
             }
         }
         tune_timer = 0;
         tune_state = 1;
         channel_osd_mode = CHANNEL_SHOWTIME;
+        ui_tuner_confirmed(vtx_switched);
         return;
 
     default:

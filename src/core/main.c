@@ -55,6 +55,7 @@ SDL_mutex *global_sdl_mutex;
 #include "ui/ui_osd_element_pos.h"
 #include "ui/ui_porting.h"
 #include "ui/ui_statusbar.h"
+#include "ui/ui_tuner.h"
 #include "util/sdcard.h"
 
 int gif_cnt = 0;
@@ -234,6 +235,7 @@ int main(int argc, char *argv[]) {
         sleep_reminder();
         statubar_update();
         osd_hdzero_update();
+        ui_tuner_update();
         ims_update();
         ui_osd_element_pos_update();
         ht_detect_motion();

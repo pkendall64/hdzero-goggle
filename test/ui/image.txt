@@ -9,3 +9,8 @@ shot strip-row2
 click
 up
 shot strip-edit
+click
+up 3
+shot strip-auto-off
+up
+shot strip-back

@@ -1,0 +1,26 @@
+# The OSD element position editor: rows, open list, hidden and moved elements
+up
+click
+up
+click
+click
+wait 1500
+up
+click
+up
+up
+shot editor-list
+click
+up
+click
+shot editor-hidden
+up 2
+click
+down 45
+wait 300
+shot editor-slider
+click
+up
+shot editor-save
+click
+shot editor-save-confirm

@@ -36,6 +36,7 @@
 #include "ui/page_scannow.h"
 #include "ui/ui_image_setting.h"
 #include "ui/ui_porting.h"
+#include "ui/ui_style.h"
 
 extern const lv_font_t conthrax_26;
 extern const lv_font_t robotomono_26;
@@ -364,7 +365,7 @@ void osd_analog_rssi_show(bool bShow) {
 ///////////////////////////////////:////////////////////////////////////////////
 // OSD channel
 // channel_osd_mode
-//  = 0x80 | Channel
+//  = 0x80 | Channel, while tuning (see ui_tuner.c)
 //  = 0x00 | Channel Show Time
 uint8_t channel_osd_mode;
 
@@ -394,36 +395,17 @@ char *channel2str(uint8_t is_hdzero, uint8_t is_lowband, uint8_t channel) // cha
 }
 
 void osd_channel_show(bool bShow) {
-    uint8_t ch;
-    lv_color_t color;
+    const bool is_hdzero = g_source_info.source == SOURCE_HDZERO;
+    const uint8_t ch = is_hdzero ? g_setting.scan.channel & 0x7F : g_setting.source.analog_channel & 0x7F;
     char buf[32];
 
-    if (channel_osd_mode & 0x80) {
-        ch = channel_osd_mode & 0x7F;
-        color = lv_color_make(0xFF, 0x20, 0x20);
-        snprintf(buf, sizeof(buf), "  To %s?  ", channel2str(g_source_info.source == SOURCE_HDZERO, g_setting.source.hdzero_band, ch));
-        lv_obj_set_style_bg_opa(g_osd_hdzero.channel[is_fhd], LV_OPA_100, 0);
-    } else {
-        if (g_source_info.source == SOURCE_HDZERO) {
-            ch = g_setting.scan.channel & 0x7F;
-        } else {
-            if (g_source_info.source == SOURCE_AV_MODULE) {
-                ch = g_setting.source.analog_channel & 0x7F;
-            } else {
-                bShow = false;
-            }
-        }
-
-        if (bShow) {
-            color = lv_color_make(0xFF, 0xFF, 0xFF);
-            snprintf(buf, sizeof(buf), "CH:%s", channel2str(g_source_info.source == SOURCE_HDZERO, g_setting.source.hdzero_band, ch));
-            lv_obj_set_style_bg_opa(g_osd_hdzero.channel[is_fhd], 0, 0);
-        }
+    if (!is_hdzero && g_source_info.source != SOURCE_AV_MODULE) {
+        bShow = false;
     }
 
-    if (channel_osd_mode & 0x80 || (bShow && channel_osd_mode && g_setting.osd.element[OSD_GOGGLE_CHANNEL].show)) {
+    if (bShow && channel_osd_mode && g_setting.osd.element[OSD_GOGGLE_CHANNEL].show) {
+        snprintf(buf, sizeof(buf), "CH:%s", channel2str(is_hdzero, g_setting.source.hdzero_band, ch));
         lv_label_set_text(g_osd_hdzero.channel[is_fhd], buf);
-        lv_obj_set_style_text_color(g_osd_hdzero.channel[is_fhd], color, 0);
         lv_obj_clear_flag(g_osd_hdzero.channel[is_fhd], LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(g_osd_hdzero.channel[is_fhd], LV_OBJ_FLAG_HIDDEN);
@@ -541,106 +523,110 @@ bool fhd_change() {
     return false;
 }
 
-void osd_show_all_elements() {
-    if (g_setting.osd.element[OSD_GOGGLE_CLOCK_DATE].show)
-        lv_obj_clear_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_DATE], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_DATE], LV_OBJ_FLAG_HIDDEN);
+static int preview_selected = 0;
 
-    if (g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].show) {
-        lv_obj_clear_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_TIME], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_TIME], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], LV_OBJ_FLAG_HIDDEN);
+static lv_obj_t *osd_element_object(int element, uint8_t fhd) {
+    switch (element) {
+    case OSD_GOGGLE_TOPFAN_SPEED:
+        return g_osd_hdzero.topfan_speed[fhd];
+    case OSD_GOGGLE_LATENCY_LOCK:
+        return g_osd_hdzero.latency_lock[fhd];
+    case OSD_GOGGLE_VTX_TEMP:
+        return g_osd_hdzero.vtx_temp[fhd];
+    case OSD_GOGGLE_VRX_TEMP:
+        return g_osd_hdzero.vrx_temp[fhd];
+    case OSD_GOGGLE_BATTERY_LOW:
+        return g_osd_hdzero.battery_low[fhd];
+    case OSD_GOGGLE_BATTERY_VOLTAGE:
+        return g_osd_hdzero.battery_voltage[fhd];
+    case OSD_GOGGLE_CLOCK_DATE:
+        return g_osd_hdzero.clock[fhd][OSD_CLOCK_DATE];
+    case OSD_GOGGLE_CLOCK_TIME:
+        return g_osd_hdzero.clock[fhd][OSD_CLOCK_TIME];
+    case OSD_GOGGLE_CHANNEL:
+        return g_osd_hdzero.channel[fhd];
+    case OSD_GOGGLE_SD_REC:
+        return g_osd_hdzero.sd_rec[fhd];
+    case OSD_GOGGLE_VLQ:
+        return g_osd_hdzero.vlq[fhd];
+    case OSD_GOGGLE_ANT0:
+        return g_osd_hdzero.ant0[fhd];
+    case OSD_GOGGLE_ANT1:
+        return g_osd_hdzero.ant1[fhd];
+    case OSD_GOGGLE_ANT2:
+        return g_osd_hdzero.ant2[fhd];
+    case OSD_GOGGLE_ANT3:
+        return g_osd_hdzero.ant3[fhd];
+    case OSD_GOGGLE_TEMP_TOP:
+        return g_osd_hdzero.osd_tempe[fhd][0];
+    case OSD_GOGGLE_TEMP_LEFT:
+        return g_osd_hdzero.osd_tempe[fhd][1];
+    case OSD_GOGGLE_TEMP_RIGHT:
+        return g_osd_hdzero.osd_tempe[fhd][2];
+    default:
+        return NULL;
     }
+}
 
-    if (g_setting.osd.element[OSD_GOGGLE_TOPFAN_SPEED].show)
-        lv_obj_clear_flag(g_osd_hdzero.topfan_speed[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.topfan_speed[is_fhd], LV_OBJ_FLAG_HIDDEN);
+// Elements that are turned off are dimmed, the selected one gets a frame.
+static void osd_preview_style(lv_obj_t *obj, bool show, bool selected) {
+    const lv_opa_t opa = show ? LV_OPA_COVER : LV_OPA_50;
+    const lv_coord_t width = selected ? 4 : 0;
 
-    if (g_setting.osd.element[OSD_GOGGLE_BATTERY_LOW].show)
-        lv_obj_clear_flag(g_osd_hdzero.battery_low[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.battery_low[is_fhd], LV_OBJ_FLAG_HIDDEN);
+    if (lv_obj_get_style_text_opa(obj, 0) != opa) {
+        lv_obj_set_style_text_opa(obj, opa, 0);
+        lv_obj_set_style_img_opa(obj, opa, 0);
+    }
+    if (lv_obj_get_style_outline_width(obj, 0) != width) {
+        lv_obj_set_style_outline_color(obj, style_highlight_color(), 0);
+        lv_obj_set_style_outline_pad(obj, 2, 0);
+        lv_obj_set_style_outline_width(obj, width, 0);
+    }
+}
 
-    if (g_setting.osd.element[OSD_GOGGLE_BATTERY_VOLTAGE].show)
-        lv_obj_clear_flag(g_osd_hdzero.battery_voltage[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.battery_voltage[is_fhd], LV_OBJ_FLAG_HIDDEN);
+void osd_show_all_elements() {
+    for (int i = 0; i < OSD_GOGGLE_NUM; i++) {
+        lv_obj_t *obj = osd_element_object(i, is_fhd);
+        if (!obj)
+            continue;
 
-    if (g_setting.osd.element[OSD_GOGGLE_VTX_TEMP].show)
-        lv_obj_clear_flag(g_osd_hdzero.vtx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.vtx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
+        const bool show = g_setting.osd.element[i].show;
+        osd_preview_style(obj, show, i == preview_selected);
+        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        if (i == OSD_GOGGLE_CLOCK_TIME) {
+            osd_preview_style(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], show, false);
+            lv_obj_clear_flag(g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
 
-    if (g_setting.osd.element[OSD_GOGGLE_VRX_TEMP].show)
-        lv_obj_clear_flag(g_osd_hdzero.vrx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.vrx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
+static void osd_preview_end() {
+    for (int fhd = 0; fhd < 2; fhd++) {
+        for (int i = 0; i < OSD_GOGGLE_NUM; i++) {
+            lv_obj_t *obj = osd_element_object(i, fhd);
+            if (!obj)
+                continue;
 
-    if (g_setting.osd.element[OSD_GOGGLE_LATENCY_LOCK].show)
-        lv_obj_clear_flag(g_osd_hdzero.latency_lock[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.latency_lock[is_fhd], LV_OBJ_FLAG_HIDDEN);
+            osd_preview_style(obj, true, false);
+            if (!g_setting.osd.element[i].show)
+                lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+        osd_preview_style(g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], true, false);
+        if (!g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].show)
+            lv_obj_add_flag(g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], LV_OBJ_FLAG_HIDDEN);
+    }
+}
 
-    if (g_setting.osd.element[OSD_GOGGLE_CHANNEL].show)
-        lv_obj_clear_flag(g_osd_hdzero.channel[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.channel[is_fhd], LV_OBJ_FLAG_HIDDEN);
+void osd_preview_select(int element) {
+    preview_selected = element;
+}
 
-    if (g_setting.osd.element[OSD_GOGGLE_SD_REC].show)
-        lv_obj_clear_flag(g_osd_hdzero.sd_rec[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.sd_rec[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_VLQ].show)
-        lv_obj_clear_flag(g_osd_hdzero.vlq[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.vlq[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_ANT0].show)
-        lv_obj_clear_flag(g_osd_hdzero.ant0[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.ant0[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_ANT1].show)
-        lv_obj_clear_flag(g_osd_hdzero.ant1[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.ant1[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_ANT2].show)
-        lv_obj_clear_flag(g_osd_hdzero.ant2[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.ant2[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_ANT3].show)
-        lv_obj_clear_flag(g_osd_hdzero.ant3[is_fhd], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.ant3[is_fhd], LV_OBJ_FLAG_HIDDEN);
-
-    if (!g_setting.storage.selftest)
-        return;
-
-    if (g_setting.osd.element[OSD_GOGGLE_TEMP_TOP].show)
-        lv_obj_clear_flag(g_osd_hdzero.osd_tempe[is_fhd][0], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.osd_tempe[is_fhd][0], LV_OBJ_FLAG_HIDDEN);
-
-#if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
-    if (g_setting.osd.element[OSD_GOGGLE_TEMP_LEFT].show)
-        lv_obj_clear_flag(g_osd_hdzero.osd_tempe[is_fhd][1], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.osd_tempe[is_fhd][1], LV_OBJ_FLAG_HIDDEN);
-
-    if (g_setting.osd.element[OSD_GOGGLE_TEMP_RIGHT].show)
-        lv_obj_clear_flag(g_osd_hdzero.osd_tempe[is_fhd][2], LV_OBJ_FLAG_HIDDEN);
-    else
-        lv_obj_add_flag(g_osd_hdzero.osd_tempe[is_fhd][2], LV_OBJ_FLAG_HIDDEN);
-#elif defined(HDZBOXPRO)
-
-#endif
+bool osd_preview_get_area(lv_area_t *area) {
+    lv_obj_t *obj = osd_element_object(preview_selected, is_fhd);
+    if (!obj)
+        return false;
+    lv_obj_get_coords(obj, area);
+    return true;
 }
 
 void osd_elements_set_dummy_sources() {
@@ -673,6 +659,7 @@ void osd_elements_set_dummy_sources() {
 
 #define FC_OSD_CHECK_PERIOD 200 // 25ms
 void osd_hdzero_update(void) {
+    static bool in_preview = false;
     char buf[128], i;
 
     if (g_osd_update_cnt < FC_OSD_CHECK_PERIOD)
@@ -696,7 +683,12 @@ void osd_hdzero_update(void) {
         // some elements might not be visible, set dummy sources to show them
         osd_elements_set_dummy_sources();
         osd_show_all_elements();
+        in_preview = true;
         return;
+    }
+    if (in_preview) {
+        osd_preview_end();
+        in_preview = false;
     }
 
     bool source_is_hdzero = (g_source_info.source == SOURCE_HDZERO);
@@ -865,7 +857,6 @@ static void embedded_osd_init(uint8_t fhd) {
 
     osd_object_create_label(fhd, &g_osd_hdzero.channel[fhd], "CH:-- ", &g_setting.osd.element[OSD_GOGGLE_CHANNEL].position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.channel[fhd], lv_color_hex(0x010101), LV_PART_MAIN);
-    lv_obj_set_style_radius(g_osd_hdzero.channel[fhd], 50, 0);
     channel_osd_mode = 0;
 
     osd_resource_path(buf, "%s", is_fhd, noSdcard_bmp);

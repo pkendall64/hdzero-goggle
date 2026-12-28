@@ -6,3 +6,11 @@ up
 shot tuner
 up
 shot tuner-next
+click
+wait 300
+shot tuner-switched
+wait 2500
+up
+press
+wait 300
+shot tuner-switched-vtx

@@ -58,15 +58,11 @@ extern "C" {
 #define UI_PAGE_TEXT_PAD                  16
 #define UI_PAGE_LABEL_FONT                &lv_font_montserrat_16
 #define UI_PAGE_LABEL_SIZE(cols)          320 * cols, 60
-#define UI_PAGE_LABEL_COMPACT_SIZE(cols)  120 * cols
 #define UI_PAGE_MSG_BOX_SIZE              600
 #define UI_PAGE_BUTTON_SIZE               160, 60
-#define UI_PAGE_BUTTON_COMPACT_SIZE       120
 #define UI_PAGE_SLIDER_SIZE               320, 60
 #define UI_PAGE_SLIDER_RANGE_SIZE         320, UI_SLIDER_HEIGHT
 #define UI_PAGE_SLIDER_GROUP_SIZE         160, 60
-#define UI_PAGE_SLIDER_COMPACT_SIZE       200, 40
-#define UI_PAGE_SLIDER_COMPACT_GROUP_SIZE 160, 40
 #define UI_PAGE_DROPDOWN_SIZE             160, 40
 #define UI_PAGE_PLAYBACK_ITEM_PREVIEW_W   320
 #define UI_PAGE_PLAYBACK_ITEM_PREVIEW_H   180
@@ -112,7 +108,6 @@ extern "C" {
 #define UI_INPUT_DROPDOWN_WIDTH           516
 #define UI_OSD_COLS                       24, 361, 160, 160, 120, 160, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_ROWS                       60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_OSD_TEXT_FONT                  &lv_font_montserrat_20
 #define UI_POWER_COLS                     24, 381, 160, 160, 120, 140, LV_GRID_TEMPLATE_LAST
 #define UI_POWER_ROWS                     60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_COLS                    24, 381, 200, 160, 120, 100, LV_GRID_TEMPLATE_LAST
@@ -179,7 +174,6 @@ extern "C" {
 #define UI_OPTION_HEIGHT      44
 #define UI_OPTION_DOT_SIZE    16
 #define UI_SLIDER_HEIGHT      10
-#define UI_SLIDER_COMPACT     6
 
 #elif defined HDZBOXPRO
 #define DISP_HOR_RES_FHD                  1280
@@ -231,15 +225,11 @@ extern "C" {
 #define UI_PAGE_TEXT_PAD                  10
 #define UI_PAGE_LABEL_FONT                &lv_font_montserrat_14
 #define UI_PAGE_LABEL_SIZE(cols)          210 * cols, 40
-#define UI_PAGE_LABEL_COMPACT_SIZE(cols)  80 * cols
 #define UI_PAGE_MSG_BOX_SIZE              400
 #define UI_PAGE_BUTTON_SIZE               100, 40
-#define UI_PAGE_BUTTON_COMPACT_SIZE       80
 #define UI_PAGE_SLIDER_SIZE               210, 40
 #define UI_PAGE_SLIDER_RANGE_SIZE         210, UI_SLIDER_HEIGHT
 #define UI_PAGE_SLIDER_GROUP_SIZE         106, 40
-#define UI_PAGE_SLIDER_COMPACT_SIZE       130, 26
-#define UI_PAGE_SLIDER_COMPACT_GROUP_SIZE 100, 26
 #define UI_PAGE_DROPDOWN_SIZE             106, 26
 #define UI_PAGE_PLAYBACK_ITEM_PREVIEW_W   200
 #define UI_PAGE_PLAYBACK_ITEM_PREVIEW_H   112
@@ -285,7 +275,6 @@ extern "C" {
 #define UI_INPUT_DROPDOWN_WIDTH           336
 #define UI_OSD_COLS                       16, 250, 106, 106, 80, 106, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_ROWS                       40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_OSD_TEXT_FONT                  &lv_font_montserrat_14
 #define UI_POWER_COLS                     16, 262, 106, 106, 80, 94, LV_GRID_TEMPLATE_LAST
 #define UI_POWER_ROWS                     40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_COLS                    16, 262, 132, 106, 80, 68, LV_GRID_TEMPLATE_LAST
@@ -352,7 +341,6 @@ extern "C" {
 #define UI_OPTION_HEIGHT      30
 #define UI_OPTION_DOT_SIZE    11
 #define UI_SLIDER_HEIGHT      7
-#define UI_SLIDER_COMPACT     6
 
 #else
 

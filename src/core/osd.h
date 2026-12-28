@@ -96,6 +96,11 @@ void osd_hdzero_update(void);
 void osd_rec_update(bool enable);
 void osd_show(bool show);
 void osd_update_element_positions();
+
+// While positioning elements: marks one of them (osd_goggle_element_e)
+void osd_preview_select(int element);
+bool osd_preview_get_area(lv_area_t *area);
+
 char *channel2str(uint8_t is_hdzero, uint8_t is_lowband, uint8_t channel);
 void load_fc_osd_font(uint8_t);
 void *thread_osd(void *ptr);
