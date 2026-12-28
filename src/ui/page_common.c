@@ -19,37 +19,14 @@ source_info_t g_source_info;
 
 /////////////////////////////////////////////////////////////////////////////
 
-LV_IMG_DECLARE(img_arrow);
-int create_text(struct menu_obj_s *s, lv_obj_t *parent, bool is_icon, const char *txt,
-                lv_menu_builder_variant_t builder_variant) {
-    lv_obj_t *obj = lv_menu_cont_create(parent);
-
-    lv_obj_t *img = NULL;
-    lv_obj_t *label = NULL;
-
-    if (txt) {
-        label = lv_label_create(obj);
-        lv_label_set_text(label, _lang(txt));
-        lv_obj_set_style_text_font(label, UI_PAGE_TEXT_FONT, 0);
-        lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-        lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        //    lv_obj_set_flex_grow(label, 1);
-    }
-    if (is_icon) {
-        img = lv_img_create(obj);
-        lv_img_set_src(img, &img_arrow);
-    }
-
-    if (builder_variant == LV_MENU_ITEM_BUILDER_VARIANT_2 && is_icon && txt) {
-        lv_obj_add_flag(img, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
-        lv_obj_swap(img, label);
-    }
-
-    if (s) {
-        s->cont = obj;
-        s->icon = img;
-    }
-    return 0;
+void create_page_title(lv_obj_t *parent, const char *name) {
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, _lang(name));
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(label, lv_pct(100), UI_PAGE_TITLE_HEIGHT);
+    lv_obj_set_style_text_font(label, UI_PAGE_TITLE_FONT, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_set_style_pad_left(label, UI_PAGE_TITLE_PAD, 0);
 }
 
 void create_select_item(panel_arr_t *arr, lv_obj_t *parent) {
@@ -85,6 +62,7 @@ static lv_obj_t *row_bar_find(lv_obj_t *obj) {
 }
 
 static void row_bar_reset_color(lv_obj_t *bar) {
+    lv_obj_clear_flag(bar, FLAG_ROW_CONFIRM);
     lv_obj_remove_local_style_prop(bar, LV_STYLE_BG_COLOR, LV_PART_MAIN);
 }
 
@@ -159,9 +137,27 @@ void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text) {
         if (tone == ROW_TONE_NONE) {
             row_bar_reset_color(bar);
         } else {
+            if (tone == ROW_TONE_CONFIRM) {
+                lv_obj_add_flag(bar, FLAG_ROW_CONFIRM);
+            } else {
+                lv_obj_clear_flag(bar, FLAG_ROW_CONFIRM);
+            }
             lv_obj_set_style_bg_color(bar, color, 0);
         }
     }
+}
+
+// True while the dial adjusts a slider or moves through an open list
+bool rows_are_editing(const panel_arr_t *arr) {
+    lv_obj_t *parent = arr->panel[0] ? lv_obj_get_parent(arr->panel[0]) : NULL;
+    for (uint32_t i = 0; parent && i < lv_obj_get_child_cnt(parent); i++) {
+        lv_obj_t *obj = lv_obj_get_child(parent, i);
+        if (lv_obj_has_state(obj, STATE_EDIT) ||
+            (lv_obj_check_type(obj, &lv_dropdown_class) && lv_dropdown_is_open(obj))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Marks a slider, and the row it is on, as being adjusted with the dial.
@@ -331,6 +327,20 @@ void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const ch
                          LV_GRID_ALIGN_CENTER, row, 1);
     lv_obj_set_style_text_color(slider_group->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_text_color(slider_group->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
+}
+
+// A bar for the progress of a row. It is hidden until the work starts, usually
+// while its row is selected, so it needs the colors for that as well.
+lv_obj_t *create_progress_bar_item(lv_obj_t *parent, int row) {
+    lv_obj_t *bar = lv_bar_create(parent);
+    lv_obj_add_style(bar, &style_silder_main, LV_PART_MAIN);
+    lv_obj_add_style(bar, &style_slider_main_row, LV_PART_MAIN | STATE_ROW);
+    lv_obj_add_style(bar, &style_silder_indicator, LV_PART_INDICATOR);
+    lv_obj_add_style(bar, &style_slider_indicator_row, LV_PART_INDICATOR | STATE_ROW);
+    lv_obj_set_size(bar, UI_VERSION_PROGRESS_BAR_SIZE);
+    lv_obj_set_grid_cell(bar, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, row, 1);
+    lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN);
+    return bar;
 }
 
 void update_slider_item_with_value(slider_group_t *slider_group, int value) {

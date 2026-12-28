@@ -38,8 +38,7 @@ static lv_obj_t *page_imagesettings_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Image Setting"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Image");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -131,7 +130,7 @@ page_pack_t pp_imagesettings = {
         .cur = 0,
         .max = 6,
     },
-    .name = "Image Setting",
+    .name = "Image",
     .create = page_imagesettings_create,
     .enter = page_imagesettings_enter,
     .exit = NULL,

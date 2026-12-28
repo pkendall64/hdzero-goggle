@@ -59,7 +59,7 @@ static const action_t btnActions[] = {
     {.id = 2, .name = "Toggle DVR", .functionPtr = &dvr_toggle},
     {.id = 3, .name = "Center HT", .functionPtr = &ht_set_center_position},
     {.id = 4, .name = "Calibrate HT", .functionPtr = &ht_calibrate},
-    {.id = 5, .name = "Go Sleep!", .functionPtr = &go_sleep},
+    {.id = 5, .name = "Sleep", .functionPtr = &go_sleep},
     {.id = 6, .name = "Toggle fan speed", .functionPtr = &step_topfan},
     {.id = 7, .name = "Star DVR", .functionPtr = &dvr_star},
     {.id = 8, .name = "Toggle source", .functionPtr = &source_toggle},
@@ -214,8 +214,7 @@ static lv_obj_t *page_input_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Input"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Input");
 
     lv_obj_t *content = lv_obj_create(section);
     lv_obj_set_size(content, UI_PAGE_VIEW_SIZE);

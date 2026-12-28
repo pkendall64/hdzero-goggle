@@ -101,6 +101,7 @@ static void mplayer_create_slider(lv_obj_t *parent, int16_t x, int16_t y) {
     controller._slider = lv_slider_create(parent);
     lv_obj_remove_style_all(controller._slider);
     lv_obj_add_style(controller._slider, &style_silder_main, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(controller._slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_MAIN); // the controls are on a dark panel
     lv_obj_add_style(controller._slider, &style_silder_indicator, LV_PART_INDICATOR);
     lv_obj_add_style(controller._slider, &style_silder_pressed_color, LV_PART_INDICATOR | LV_STATE_PRESSED);
     lv_obj_add_style(controller._slider, &style_silder_knob, LV_PART_KNOB);

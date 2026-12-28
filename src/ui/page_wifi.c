@@ -752,8 +752,7 @@ static lv_obj_t *page_wifi_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("WiFi Module"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "WiFi");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -1188,7 +1187,7 @@ page_pack_t pp_wifi = {
         .cur = 0,
         .max = 0,
     },
-    .name = "WiFi Module",
+    .name = "WiFi",
     .create = page_wifi_create,
     .enter = page_wifi_enter,
     .exit = page_wifi_exit,
@@ -1206,19 +1205,19 @@ page_pack_t pp_wifi = {
  */
 void page_wifi_get_statusbar_text(char *buffer, int size) {
     if (!g_setting.wifi.enable) {
-        snprintf(buffer, size, "WiFi: %s", _lang("Off"));
+        snprintf(buffer, size, "WiFi %s", _lang("Off"));
     } else if (page_wifi_bootup_pending) {
-        snprintf(buffer, size, "WiFi: %s", _lang("Pending"));
+        snprintf(buffer, size, "WiFi %s", _lang("Pending"));
     } else {
         switch (g_setting.wifi.mode) {
         case WIFI_MODE_AP:
-            snprintf(buffer, size, "WiFi: %s", g_setting.wifi.ssid[WIFI_MODE_AP]);
+            snprintf(buffer, size, "WiFi %s", g_setting.wifi.ssid[WIFI_MODE_AP]);
             break;
         case WIFI_MODE_STA:
             if (page_wifi_get_real_address()) {
-                snprintf(buffer, size, "WiFi: %s", g_setting.wifi.ssid[WIFI_MODE_STA]);
+                snprintf(buffer, size, "WiFi %s", g_setting.wifi.ssid[WIFI_MODE_STA]);
             } else {
-                snprintf(buffer, size, "WiFi: %s", _lang("Searching"));
+                snprintf(buffer, size, "WiFi %s", _lang("Searching"));
             }
             break;
         }

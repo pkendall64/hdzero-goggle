@@ -17,7 +17,8 @@ enum KB_STYLE {
 
 extern lv_style_t style_rootmenu;
 extern lv_style_t style_submenu;
-extern lv_style_t style_statusbar;
+extern lv_style_t style_highlight_bg;
+extern lv_style_t style_highlight_text;
 extern lv_style_t style_subpage;
 extern lv_style_t style_context;
 extern lv_style_t style_silder_main;

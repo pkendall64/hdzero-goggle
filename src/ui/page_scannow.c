@@ -199,13 +199,17 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(page, UI_PAGE_VIEW_SIZE);
     lv_obj_add_style(page, &style_scan, LV_PART_MAIN);
-    lv_obj_set_style_pad_top(page, UI_SCANNOW_PAGE_PAD, 0);
+    lv_obj_set_style_pad_left(page, UI_STYLE_SUBMENU_PAD_LEFT, 0);
+
+    create_page_title(page, "Scan Now");
 
     lv_obj_t *cont1 = lv_obj_create(page);
     lv_obj_set_size(cont1, UI_SCANNOW_SCANNER_SIZE);
     lv_obj_set_layout(cont1, LV_LAYOUT_GRID);
     lv_obj_clear_flag(cont1, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(cont1, &style_scan, LV_PART_MAIN);
+    lv_obj_set_style_pad_left(cont1, UI_PAGE_TITLE_PAD, 0);
+    lv_obj_set_style_pad_right(cont1, 0, 0);
     lv_obj_set_style_bg_opa(cont1, 0, 0);
     lv_obj_set_style_grid_column_dsc_array(cont1, col_dsc1, 0);
     lv_obj_set_style_grid_row_dsc_array(cont1, row_dsc1, 0);
@@ -249,7 +253,7 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_style_text_color(label2, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_pad_top(label2, UI_SCANNOW_NOTE_PAD, 0);
     lv_label_set_long_mode(label2, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(label2, LV_GRID_ALIGN_START, 2, 1,
+    lv_obj_set_grid_cell(label2, LV_GRID_ALIGN_STRETCH, 2, 1,
                          LV_GRID_ALIGN_START, 0, 3);
 
     lv_obj_t *cont2 = lv_obj_create(page);

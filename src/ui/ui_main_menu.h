@@ -16,7 +16,6 @@ typedef struct {
     panel_arr_t p_arr;
 
     lv_obj_t *page;
-    lv_obj_t *icon;
     lv_obj_t *label;
 
     lv_obj_t *(*create)(lv_obj_t *parent, panel_arr_t *arr);
@@ -44,7 +43,12 @@ void main_menu_init();
 void main_menu_update();
 void main_menu_show(bool is_show);
 bool main_menu_is_shown(void);
+void main_menu_hide_hints(void);
+void main_menu_set_alert(const page_pack_t *pp, bool visible);
 
+// Both return false when there is nothing to open or close
+bool main_menu_open_group(void);
+bool main_menu_close_group(void);
 void menu_nav(uint8_t key);
 
 void submenu_enter();

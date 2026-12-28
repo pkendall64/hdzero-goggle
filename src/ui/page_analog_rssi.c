@@ -46,8 +46,7 @@ static lv_obj_t *page_analog_rssi_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Analog RSSI"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Analog RSSI");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);

@@ -123,7 +123,6 @@ static lv_obj_t *msgbox_update_complete = NULL;
 static lv_obj_t *msgbox_settings_reset = NULL;
 static lv_obj_t *msgbox_release_notes = NULL;
 static lv_obj_t *label_note = NULL;
-static lv_obj_t *alert_img = NULL;
 static fw_select_t fw_select_goggle;
 static fw_select_t fw_select_vtx;
 static fw_select_t *fw_select_current = &fw_select_vtx;
@@ -270,6 +269,7 @@ static void flash_vtx() {
     char cmd_buff[1024] = {0};
     char buf[128];
 
+    main_menu_hide_hints();
     lv_obj_clear_flag(bar_vtx, LV_OBJ_FLAG_HIDDEN);
     snprintf(buf, sizeof(buf), "%s...", _lang("Flashing"));
     row_set_message(btn_vtx, ROW_TONE_NONE, buf);
@@ -333,6 +333,7 @@ static void flash_goggle() {
     char cmd_buff[1024] = {0};
     char buf[128];
 
+    main_menu_hide_hints();
     lv_obj_clear_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
 
     snprintf(buf, sizeof(buf), "%s... %s... ", _lang("WAIT"), _lang("DO NOT POWER OFF"));
@@ -663,7 +664,7 @@ static void page_version_release_notes_show(fw_select_t *fw_select) {
             snprintf(buff, sizeof(buff), "touch %s/release.notes.checked", fw_select->path);
             if (!fs_file_exists(buff)) {
                 if (0 == system_exec(buff)) {
-                    lv_obj_add_flag(alert_img, LV_OBJ_FLAG_HIDDEN);
+                    main_menu_set_alert(&pp_version, false);
                 }
             }
         }
@@ -860,7 +861,6 @@ static void page_version_fw_select_create(const char *device, fw_select_t *fw_se
 
 static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     char buf[128];
-    static char page_name[32];
 
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
@@ -871,8 +871,7 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Firmware"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Firmware");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -893,27 +892,18 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
         snprintf(buf, sizeof(buf), "%s VTX", _lang("Update"));
         btn_vtx = create_label_item(cont, buf, 1, ROW_UPDATE_VTX, 2);
 
-        bar_vtx = lv_bar_create(cont);
-        lv_obj_set_size(bar_vtx, UI_VERSION_PROGRESS_BAR_SIZE);
-        lv_obj_set_grid_cell(bar_vtx, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, ROW_UPDATE_VTX, 1);
-        lv_obj_add_flag(bar_vtx, LV_OBJ_FLAG_HIDDEN);
+        bar_vtx = create_progress_bar_item(cont, ROW_UPDATE_VTX);
     }
 
     snprintf(buf, sizeof(buf), "%s %s", _lang("Update"), _lang("Goggle"));
     btn_goggle = create_label_item(cont, buf, 1, ROW_UPDATE_GOGGLE, 2);
-    bar_goggle = lv_bar_create(cont);
-    lv_obj_set_size(bar_goggle, UI_VERSION_PROGRESS_BAR_SIZE);
-    lv_obj_set_grid_cell(bar_goggle, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, ROW_UPDATE_GOGGLE, 1);
-    lv_obj_add_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
+    bar_goggle = create_progress_bar_item(cont, ROW_UPDATE_GOGGLE);
 
     if (ROW_UPDATE_ESP32 > 0) {
         snprintf(buf, sizeof(buf), "%s ESP32", _lang("Update"));
         btn_esp = create_label_item(cont, buf, 1, ROW_UPDATE_ESP32, 2);
         label_esp = create_label_item(cont, "", 3, ROW_UPDATE_ESP32, 2);
-        bar_esp = lv_bar_create(cont);
-        lv_obj_set_size(bar_esp, UI_VERSION_PROGRESS_BAR_SIZE);
-        lv_obj_set_grid_cell(bar_esp, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, ROW_UPDATE_ESP32, 1);
-        lv_obj_add_flag(bar_esp, LV_OBJ_FLAG_HIDDEN);
+        bar_esp = create_progress_bar_item(cont, ROW_UPDATE_ESP32);
     }
 
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
@@ -947,36 +937,24 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     page_version_fw_select_create(_lang("Goggle"), &fw_select_goggle, flash_goggle);
     page_version_fw_select_create("VTX", &fw_select_vtx, flash_vtx);
 
-    snprintf(page_name, sizeof(page_name), "%s   ", _lang("Firmware"));
-    pp_version.name = page_name;
     pp_version.p_arr.max = ROW_COUNT;
 
     return page;
 }
 
 static void page_version_on_created() {
-    alert_img = lv_img_create(pp_version.label);
-    char filename[256];
-    osd_resource_path(filename, "%s", OSD_RESOURCE_720, ALERT_IMG);
-    lv_img_set_src(alert_img, filename);
-
-    lv_obj_add_flag(alert_img, LV_OBJ_FLAG_FLOATING);
-    lv_obj_clear_flag(alert_img, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(alert_img, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(alert_img, UI_VERSION_FIRMWARE_ALERT_SIZE, 0);
-
     /**
      * If user reads release notes, then we can remove the alert.
      */
     static char checked[1024];
     snprintf(checked, sizeof(checked), "%s/release.notes.checked", fw_select_goggle.path);
     if (fs_file_exists(checked)) {
-        lv_obj_add_flag(alert_img, LV_OBJ_FLAG_HIDDEN);
+        main_menu_set_alert(&pp_version, false);
     } else {
         static char notes[1024];
         snprintf(notes, sizeof(notes), "%s/release.notes", fw_select_goggle.path);
         if (fs_file_exists(notes)) {
-            lv_obj_clear_flag(alert_img, LV_OBJ_FLAG_HIDDEN);
+            main_menu_set_alert(&pp_version, true);
         }
     }
 }
@@ -1194,6 +1172,7 @@ static void page_version_on_click(uint8_t key, int sel) {
                 page_version_fw_select_show(buf, &fw_select_goggle);
             }
         } else if (sel == ROW_UPDATE_ESP32) {
+            main_menu_hide_hints();
             lv_obj_clear_flag(bar_esp, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(label_esp, LV_OBJ_FLAG_HIDDEN);
             snprintf(buf, sizeof(buf), "%s...", _lang("Flashing"));
@@ -1293,7 +1272,7 @@ page_pack_t pp_version = {
     .p_arr = {
         .cur = 0,
     },
-    .name = "Firmware   ", // Spaces are necessary to include alert icon. Note name will be overwritten when page_version_create() is called
+    .name = "Firmware",
     .create = page_version_create,
     .enter = page_version_enter,
     .exit = page_version_exit,

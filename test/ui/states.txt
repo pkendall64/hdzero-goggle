@@ -1,19 +1,20 @@
 # Rows that are being adjusted, are waiting for confirmation or have a list open
 up 4
 click
+click
 up 2
 click
 up 2
 shot power-slider-edit
 click
 press
-down 7
+up 2
 click
 click
 shot input-list
 click
 press
-down
+up
 click
 click
 shot clock-list
@@ -22,7 +23,7 @@ up 7
 click
 shot clock-confirm
 press
-down 2
+up
 click
 up
 click
@@ -36,6 +37,9 @@ shot firmware-picker-row2
 up
 click
 press
+press
+down 2
+click
 down
 click
 up

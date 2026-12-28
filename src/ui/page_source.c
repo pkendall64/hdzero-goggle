@@ -128,8 +128,7 @@ static lv_obj_t *page_source_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Source"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Source");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -178,7 +177,7 @@ static lv_obj_t *page_source_create(lv_obj_t *parent, panel_arr_t *arr) {
     pp_source.p_arr.max = ROW_COUNT - 1 + g_setting.storage.selftest;
 
 #if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
-    label[5] = create_label_item(cont, _lang("Analog input requires Expansion Module"), 1, ROW_COUNT, 3);
+    label[5] = create_label_item(cont, _lang("Analog input requires Expansion Module"), 1, ROW_COUNT - 1 + g_setting.storage.selftest, 3);
     lv_obj_set_style_text_font(label[5], UI_PAGE_LABEL_FONT, 0);
     lv_obj_set_style_pad_top(label[5], UI_PAGE_TEXT_PAD, 0);
 #endif

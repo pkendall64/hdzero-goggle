@@ -1,39 +1,54 @@
-# Every page as it appears while rolling through the main menu.
+# Every group and page, as they appear while rolling through the main menu.
+# Page 13 is Module Bay on the Goggle, Analog RSSI on the BoxPro and Goggle 2.
+shot group-1-fly
+click
 shot 01-scan-now
 up
 shot 02-source
 up
-shot 03-image-setting
+shot 03-autoscan
+press
 up
-shot 04-osd
+shot group-2-display
+click
+shot 04-image
 up
-shot 05-power
+shot 05-osd
 up
-shot 06-fans
+shot 06-focus-chart
+press
 up
+shot group-3-record
+click
 shot 07-record
 up
-shot 08-autoscan
+shot 08-playback
 up
-shot 09-elrs
+shot 09-storage
+press
 up
-shot 10-wifi
+shot group-4-connect
+click
+shot 10-elrs
 up
-shot 11-head-tracker
+shot 11-wifi
 up
-shot 12-playback
+shot 12-head-tracker
 up
-shot 13-storage
+shot 13-module-or-rssi
+press
 up
-shot 14-firmware
+shot group-5-goggle
+click
+shot 14-power
 up
-shot 15-focus-chart
+shot 15-fans
 up
-shot 16-clock
+shot 16-input
 up
-shot 17-input
+shot 17-clock
 up
-# Module Bay on the Goggle, Analog RSSI on the BoxPro and Goggle 2
-shot 18-module-or-rssi
+shot 18-firmware
 up
 shot 19-sleep
+press

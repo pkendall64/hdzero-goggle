@@ -1,8 +1,11 @@
-# ELRS page, and Scan Now after a scan that finds nothing
-up 8
+# ELRS page, then a channel scan.
+up 3
+click
 click
 shot elrs-row1
 press
-up 11
+press
+up 2
+click
 click
 shot scanned

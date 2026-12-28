@@ -1,6 +1,7 @@
 #include "ui/ui_statusbar.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "../conf/ui.h"
 
@@ -19,149 +20,150 @@
 
 ///////////////////////////////////////////////////////////////////////////////
 // local
-enum STATUS_GOGGLE {
-    STS_GOGGLE_SDCARD,
-    STS_GOGGLE_SOURCE,
-    STS_GOGGLE_ELRS,
-    STS_GOGGLE_WIFI,
-    STS_GOGGLE_BATT,
-    STS_GOGGLE_TOTAL
-};
+static lv_obj_t *label_source;
+static lv_obj_t *label_sdcard;
+static lv_obj_t *label_elrs;
+static lv_obj_t *label_wifi;
+static lv_obj_t *label_battery;
+static lv_obj_t *battery_body;
+static lv_obj_t *battery_level;
+static lv_obj_t *battery_tip;
 
-enum STATUS_BOXLITE {
-    STS_BOXLITE_SDCARD,
-    STS_BOXLITE_SOURCE,
-    STS_BOXLITE_BATT,
-    STS_BOXLITE_TOTAL
-};
+// This runs in every pass of the main loop: only touch what has changed.
+static void set_text(lv_obj_t *label, const char *text) {
+    if (strcmp(lv_label_get_text(label), text) != 0) {
+        lv_label_set_text(label, text);
+    }
+}
 
-#define STS_SDCARD (g_setting.has_all_features ? STS_GOGGLE_SDCARD : STS_BOXLITE_SDCARD)
-#define STS_SOURCE (g_setting.has_all_features ? STS_GOGGLE_SOURCE : STS_BOXLITE_SOURCE)
-#define STS_ELRS   (STS_GOGGLE_ELRS)
-#define STS_WIFI   (STS_GOGGLE_WIFI)
-#define STS_BATT   (g_setting.has_all_features ? STS_GOGGLE_BATT : STS_BOXLITE_BATT)
-#define STS_TOTAL  (g_setting.has_all_features ? STS_GOGGLE_TOTAL : STS_BOXLITE_TOTAL)
+static void set_text_color(lv_obj_t *label, uint32_t hex) {
+    const lv_color_t color = lv_color_hex(hex);
+    if (lv_obj_get_style_text_color(label, 0).full != color.full) {
+        lv_obj_set_style_text_color(label, color, 0);
+    }
+}
 
-static lv_obj_t *label[STS_GOGGLE_TOTAL];
-static lv_obj_t *img_sdc;
-static lv_obj_t *img_battery;
+static lv_obj_t *create_box(lv_obj_t *parent, lv_coord_t width, lv_coord_t height) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, width, height);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    return box;
+}
 
-LV_IMG_DECLARE(img_bat);
-LV_IMG_DECLARE(img_esp);
-LV_IMG_DECLARE(img_ic);
-LV_IMG_DECLARE(img_logo);
-LV_IMG_DECLARE(img_lowBattery);
-LV_IMG_DECLARE(img_sdcard);
-LV_IMG_DECLARE(img_noSdcard);
-LV_IMG_DECLARE(img_wifi);
+static lv_obj_t *create_row(lv_obj_t *parent, lv_coord_t gap) {
+    lv_obj_t *row = create_box(parent, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, gap, 0);
+    return row;
+}
+
+static lv_obj_t *create_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text) {
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    return label;
+}
+
+static void create_battery_icon(lv_obj_t *parent) {
+    const lv_coord_t tip = UI_BATTERY_BORDER + 1;
+    const lv_coord_t inset = UI_BATTERY_BORDER * 2;
+
+    lv_obj_t *icon = create_box(parent, UI_BATTERY_WIDTH, UI_BATTERY_HEIGHT);
+
+    battery_body = create_box(icon, UI_BATTERY_WIDTH - tip - 1, UI_BATTERY_HEIGHT);
+    lv_obj_set_style_border_width(battery_body, UI_BATTERY_BORDER, 0);
+    lv_obj_set_style_radius(battery_body, UI_BATTERY_BORDER + 1, 0);
+
+    battery_level = create_box(icon, 0, UI_BATTERY_HEIGHT - inset * 2);
+    lv_obj_set_pos(battery_level, inset, inset);
+    lv_obj_set_style_bg_opa(battery_level, LV_OPA_COVER, 0);
+
+    battery_tip = create_box(icon, tip, UI_BATTERY_HEIGHT / 3);
+    lv_obj_align(battery_tip, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_set_style_bg_opa(battery_tip, LV_OPA_COVER, 0);
+}
+
+static void update_battery_icon(bool low) {
+    static int last_width = -1;
+    static bool last_low = false;
+
+    // Empty at the voltage of the low battery warning, full at 4.2V per cell
+    const int full_mv = 4200;
+    const int range = LV_MAX(full_mv - g_setting.power.voltage, 1);
+    const int above = battery_get_millivolts(true) - g_setting.power.voltage;
+    const int max_width = UI_BATTERY_WIDTH - UI_BATTERY_BORDER * 5 - 2;
+    const int width = LV_CLAMP(UI_BATTERY_BORDER, max_width * above / range, max_width);
+
+    if (width != last_width) {
+        last_width = width;
+        lv_obj_set_width(battery_level, width);
+    }
+
+    static bool colored = false;
+    if (!colored || low != last_low) {
+        colored = true;
+        last_low = low;
+        const lv_color_t color = lv_color_hex(low ? UI_COLOR_ERROR : TEXT_COLOR_DEFAULT);
+        lv_obj_set_style_border_color(battery_body, color, 0);
+        lv_obj_set_style_bg_color(battery_level, color, 0);
+        lv_obj_set_style_bg_color(battery_tip, color, 0);
+    }
+}
+
+static void get_source_text(char *buf, int size) {
+    switch (g_source_info.source) {
+    case SOURCE_HDZERO:
+        snprintf(buf, size, "HDZero %s", channel2str(1, g_setting.source.hdzero_band, g_setting.scan.channel & 0x7F));
+        break;
+    case SOURCE_HDMI_IN:
+        snprintf(buf, size, "HDMI %s", _lang("In"));
+        break;
+    case SOURCE_AV_IN:
+        snprintf(buf, size, "AV %s", _lang("In"));
+        break;
+    case SOURCE_AV_MODULE:
+#if defined(HDZGOGGLE)
+        snprintf(buf, size, "%s", _lang("Analog"));
+#elif defined(HDZBOXPRO) || defined(HDZGOGGLE2)
+        snprintf(buf, size, "%s %s", _lang("Analog"), channel2str(0, 0, g_setting.source.analog_channel));
+#endif
+        break;
+    default:
+        buf[0] = '\0';
+        break;
+    }
+}
 
 int statusbar_init(void) {
-    char buf[128];
+    lv_obj_t *bar = create_box(lv_scr_act(), UI_STATUS_BAR_SIZE);
+    lv_obj_set_pos(bar, UI_STATUS_BAR_POSITION);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    lv_coord_t *col_dsc = UI_STATUS_BAR_COLS();
-    lv_coord_t *row_dsc = UI_STATUS_BAR_ROWS();
+    lv_obj_t *source = create_row(bar, UI_STATUS_BAR_ICON_GAP);
+    lv_obj_t *dot = create_box(source, UI_STATUS_BAR_DOT_SIZE, UI_STATUS_BAR_DOT_SIZE);
+    lv_obj_add_style(dot, &style_highlight_bg, 0);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    label_source = create_label(source, UI_STATUS_BAR_SOURCE_FONT, TEXT_COLOR_DEFAULT, "");
 
-    /*Create a container with grid*/
-    lv_obj_t *cont = lv_obj_create(lv_scr_act());
-    lv_obj_set_size(cont, DRAW_HOR_RES_FHD, img_logo.header.h);
-    lv_obj_set_pos(cont, 0, 0);
-    lv_obj_set_layout(cont, LV_LAYOUT_GRID);
-    lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
-
-    lv_obj_set_style_bg_color(cont, lv_color_make(19, 19, 19), 0); // same as in the icons
-    lv_obj_set_style_border_width(cont, 0, 0);
-    lv_obj_set_style_radius(cont, 0, 0);
-    lv_obj_set_style_pad_row(cont, 0, 0);
-    lv_obj_set_style_pad_column(cont, 0, 0);
-
-    lv_obj_set_style_grid_column_dsc_array(cont, col_dsc, 0);
-    lv_obj_set_style_grid_row_dsc_array(cont, row_dsc, 0);
-
-    lv_obj_t *img0 = lv_img_create(cont);
-    lv_img_set_src(img0, &img_logo);
-    lv_obj_set_size(img0, img_logo.header.w, img_logo.header.h);
-    lv_obj_set_grid_cell(img0, LV_GRID_ALIGN_CENTER, 0, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    img_sdc = lv_img_create(cont);
-    lv_img_set_src(img_sdc, &img_sdcard);
-    lv_obj_set_size(img_sdc, img_sdcard.header.w, img_sdcard.header.h);
-    lv_obj_set_grid_cell(img_sdc, LV_GRID_ALIGN_CENTER, 1, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    lv_obj_t *img2 = lv_img_create(cont);
-    lv_img_set_src(img2, &img_ic);
-    lv_obj_set_size(img2, img_ic.header.w, img_ic.header.h);
-    lv_obj_set_grid_cell(img2, LV_GRID_ALIGN_CENTER, 3, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
+    lv_obj_t *status = create_row(bar, UI_STATUS_BAR_GAP);
+    label_sdcard = create_label(status, UI_STATUS_BAR_FONT, TEXT_COLOR_DIM, _lang("Detecting"));
     if (g_setting.has_all_features) {
-        lv_obj_t *img3 = lv_img_create(cont);
-        lv_img_set_src(img3, &img_esp);
-        lv_obj_set_size(img3, img_esp.header.w, img_esp.header.h);
-        lv_obj_set_grid_cell(img3, LV_GRID_ALIGN_CENTER, 5, 1,
-                             LV_GRID_ALIGN_CENTER, 0, 1);
-
-        lv_obj_t *img4 = lv_img_create(cont);
-        lv_img_set_src(img4, &img_wifi);
-        lv_obj_set_size(img4, img_wifi.header.w, img_wifi.header.h);
-        lv_obj_set_grid_cell(img4, LV_GRID_ALIGN_CENTER, 7, 1,
-                             LV_GRID_ALIGN_CENTER, 0, 1);
+        label_elrs = create_label(status, UI_STATUS_BAR_FONT, TEXT_COLOR_DIM, "");
+        label_wifi = create_label(status, UI_STATUS_BAR_FONT, TEXT_COLOR_DIM, "");
+        // a network name can be long
+        lv_label_set_long_mode(label_wifi, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_max_width(label_wifi, UI_STATUS_BAR_WIFI_MAX_WIDTH, 0);
+        lv_obj_set_height(label_wifi, lv_font_get_line_height(UI_STATUS_BAR_FONT));
     }
 
-    img_battery = lv_img_create(cont);
-    lv_img_set_src(img_battery, &img_bat);
-    lv_obj_set_size(img_battery, img_bat.header.w, img_bat.header.h);
-    lv_obj_set_grid_cell(img_battery, LV_GRID_ALIGN_CENTER, (g_setting.has_all_features ? 9 : 5), 1, LV_GRID_ALIGN_CENTER, 0, 1);
+    lv_obj_t *battery = create_row(status, UI_STATUS_BAR_ICON_GAP);
+    create_battery_icon(battery);
+    label_battery = create_label(battery, UI_STATUS_BAR_FONT, TEXT_COLOR_DEFAULT, "");
 
-    for (int i = 0; i < STS_TOTAL; ++i) {
-        label[i] = lv_label_create(cont);
-        lv_obj_set_width(label[i], UI_STATUS_BAR_LABEL_WIDTH()); /*Set smaller width to make the lines wrap*/
-        lv_obj_set_style_text_align(label[i], LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_text_color(label[i], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-        lv_obj_set_style_text_font(label[i], UI_MENU_ENTRY_FONT, 0);
-
-        if (i == STS_SDCARD) {
-            lv_label_set_long_mode(label[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
-        } else {
-            lv_label_set_long_mode(label[i], LV_LABEL_LONG_DOT); /*Break the long lines*/
-        }
-
-        lv_obj_set_grid_cell(label[i], LV_GRID_ALIGN_CENTER, ((i + 1) * 2), 1, LV_GRID_ALIGN_CENTER, 0, 1);
-    }
-
-    snprintf(buf, sizeof(buf), "%s", _lang("Detecting"));
-
-    lv_label_set_text(label[STS_SDCARD], buf);
-    lv_label_set_recolor(label[STS_SDCARD], true);
-
-    if (g_source_info.source == SOURCE_HDZERO) {
-        snprintf(buf, sizeof(buf), "%s: HDZero %s", _lang("RF"), channel2str(1, g_setting.source.hdzero_band, g_setting.scan.channel & 0x7F));
-    } else if (g_source_info.source == SOURCE_HDMI_IN) {
-        snprintf(buf, sizeof(buf), "HDMI %s", _lang("In"));
-    } else if (g_source_info.source == SOURCE_AV_IN) {
-        snprintf(buf, sizeof(buf), "AV %s", _lang("In"));
-    } else if (g_source_info.source == SOURCE_AV_MODULE) {
-#if defined(HDZGOGGLE)
-        sprintf(buf, "%s: %s", _lang("RF"), _lang("Analog"));
-#elif defined(HDZBOXPRO) || defined(HDZGOGGLE2)
-        sprintf(buf, "%s: %s %s", _lang("RF"), _lang("Analog"), channel2str(0, 0, g_setting.source.analog_channel));
-#endif
-    } else {
-        sprintf(buf, " ");
-    }
-
-    lv_label_set_text(label[STS_SOURCE], buf);
-
-    if (g_setting.has_all_features) {
-        snprintf(buf, sizeof(buf), "ELRS: %s", _lang("Off"));
-        lv_label_set_text(label[STS_ELRS], buf);
-
-        snprintf(buf, sizeof(buf), "WiFi: %s", _lang("Off"));
-        lv_label_set_text(label[STS_WIFI], buf);
-    }
-
-    lv_label_set_text(label[STS_BATT], "       ");
     return 0;
 }
 
@@ -171,124 +173,63 @@ void statubar_update(void) {
 
     // display battery voltage
     battery_get_voltage_str(buf);
-    lv_label_set_text(label[STS_BATT], buf);
+    set_text(label_battery, buf);
 
     {
 #define BEEP_INTERVAL 20
         static uint8_t beep_gap = 0;
 
         const bool low = battery_is_low();
-        if (low)
-            lv_img_set_src(img_battery, &img_lowBattery);
-        else
-            lv_img_set_src(img_battery, &img_bat);
+        const setting_power_warning_type_t warning = g_setting.power.warning_type;
+        const bool audible = warning == SETTING_POWER_WARNING_TYPE_BEEP || warning == SETTING_POWER_WARNING_TYPE_BOTH;
+        const bool visual = warning == SETTING_POWER_WARNING_TYPE_VISUAL || warning == SETTING_POWER_WARNING_TYPE_BOTH;
 
-        switch (g_setting.power.warning_type) {
-        case SETTING_POWER_WARNING_TYPE_BEEP:
-            if (low) {
-                if (beep_gap++ == BEEP_INTERVAL) {
-                    beep();
-                    beep_gap = 0;
-                }
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-            }
-            break;
+        update_battery_icon(low);
+        set_text_color(label_battery, low && visual ? UI_COLOR_ERROR : TEXT_COLOR_DEFAULT);
 
-        case SETTING_POWER_WARNING_TYPE_VISUAL:
-            if (low)
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(UI_COLOR_ERROR), 0);
-            else
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-            break;
-
-        case SETTING_POWER_WARNING_TYPE_BOTH:
-            if (low) {
-                if (beep_gap++ == BEEP_INTERVAL) {
-                    beep();
-                    beep_gap = 0;
-                }
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(UI_COLOR_ERROR), 0);
-            } else
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-            break;
-        default:
-            break;
+        if (low && audible && beep_gap++ == BEEP_INTERVAL) {
+            beep();
+            beep_gap = 0;
         }
     }
 
-    static int hdzero_channel_last = 0;
-    static int analog_channel_last = 0;
-    static source_t source_last = SOURCE_HDZERO;
-    static setting_sources_hdzero_band_t hdzero_band_last = SETTING_SOURCES_HDZERO_BAND_RACEBAND;
-    uint8_t channel_changed = (hdzero_channel_last != g_setting.scan.channel) || (analog_channel_last != g_setting.source.analog_channel);
-    if (channel_changed || (source_last != g_source_info.source) || (hdzero_band_last != g_setting.source.hdzero_band)) {
-        memset(buf, 0, sizeof(buf));
-        if (g_source_info.source == SOURCE_HDZERO) {
-            snprintf(buf, sizeof(buf), "%s: HDZero %s", _lang("RF"), channel2str(1, g_setting.source.hdzero_band, g_setting.scan.channel & 0x7F));
-        } else if (g_source_info.source == SOURCE_HDMI_IN) {
-            snprintf(buf, sizeof(buf), "HDMI %s", _lang("In"));
-        } else if (g_source_info.source == SOURCE_AV_IN) {
-            snprintf(buf, sizeof(buf), "AV %s", _lang("In"));
-        } else if (g_source_info.source == SOURCE_AV_MODULE) {
-#if defined(HDZGOGGLE)
-            sprintf(buf, "%s: %s", _lang("RF"), _lang("Analog"));
-#elif defined(HDZGOGGLE2) || defined(HDZBOXPRO)
-            sprintf(buf, "%s: %s %s", _lang("RF"), _lang("Analog"), channel2str(0, 0, g_setting.source.analog_channel));
-#endif
-        } else {
-            sprintf(buf, " ");
-        }
-
-        lv_label_set_text(label[STS_SOURCE], buf);
-    }
-
-    hdzero_channel_last = g_setting.scan.channel;
-    analog_channel_last = g_setting.source.analog_channel;
-    source_last = g_source_info.source;
-    hdzero_band_last = g_setting.source.hdzero_band;
+    get_source_text(buf, sizeof(buf));
+    set_text(label_source, buf);
 
     if (page_storage_is_sd_repair_active()) {
-        lv_img_set_src(img_sdc, &img_sdcard);
-        lv_label_set_text(label[STS_SDCARD], _lang("Integrity check"));
+        set_text(label_sdcard, _lang("Integrity check"));
+        set_text_color(label_sdcard, TEXT_COLOR_DIM);
     } else if (-1 == g_bootup_sdcard_state) {
+        bool problem = false;
         if (g_sdcard_enable) {
             int cnt = get_videofile_cnt();
             float gb = sdcard_free_size() / 1024.0;
-            lv_img_set_src(img_sdc, &img_sdcard);
+            problem = sdcard_is_full();
             if (cnt != 0) {
-                if (sdcard_is_full())
+                if (problem)
                     snprintf(buf, sizeof(buf), "%d %s, %s %s", cnt, _lang("clip(s)"), _lang("SD Card"), _lang("full"));
                 else
                     snprintf(buf, sizeof(buf), "%d %s, %.2fGB %s", cnt, _lang("clip(s)"), gb, _lang("available"));
             } else {
-                if (sdcard_is_full())
-                    snprintf(buf, sizeof(buf), "#%06X %s %s#", UI_COLOR_ERROR, _lang("SD Card"), _lang("full"));
+                if (problem)
+                    snprintf(buf, sizeof(buf), "%s %s", _lang("SD Card"), _lang("full"));
                 else
                     snprintf(buf, sizeof(buf), "%.2fGB %s", gb, _lang("available"));
             }
         } else {
-            lv_img_set_src(img_sdc, &img_noSdcard);
-
-            if (sdcard_inserted()) {
-                strcpy(buf, _lang("Unsupported"));
-            } else {
-                strcpy(buf, _lang("No SD Card"));
-            }
+            problem = true;
+            snprintf(buf, sizeof(buf), "%s", sdcard_inserted() ? _lang("Unsupported") : _lang("No SD Card"));
         }
 
-        lv_label_set_text(label[STS_SDCARD], buf);
+        set_text(label_sdcard, buf);
+        set_text_color(label_sdcard, problem ? UI_COLOR_ERROR : TEXT_COLOR_DIM);
     }
 
     if (g_setting.has_all_features) {
-        if (g_setting.elrs.enable) {
-            snprintf(buf, sizeof(buf), "ELRS: %s ", _lang("On"));
-            lv_label_set_text(label[STS_ELRS], buf);
-        } else {
-            snprintf(buf, sizeof(buf), "ELRS: %s ", _lang("Off"));
-            lv_label_set_text(label[STS_ELRS], buf);
-        }
+        snprintf(buf, sizeof(buf), "ELRS %s", g_setting.elrs.enable ? _lang("On") : _lang("Off"));
+        set_text(label_elrs, buf);
 
         page_wifi_get_statusbar_text(buf, sizeof(buf));
-        lv_label_set_text(label[STS_WIFI], buf);
+        set_text(label_wifi, buf);
     }
 }

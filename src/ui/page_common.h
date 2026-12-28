@@ -76,12 +76,12 @@ extern "C" {
 #define DIAL_CLICK_IMG   "dial_click.png"
 #define DIAL_SCROLL_IMG  "dial_scroll.png"
 #define RIGHT_BUTTON_IMG "right_button.png"
-#define ALERT_IMG        "alert.png"
 
 #define MAX_PANELS 10
 
 #define FLAG_SELECTABLE LV_OBJ_FLAG_USER_1
 #define FLAG_ROW_BAR    LV_OBJ_FLAG_USER_2
+#define FLAG_ROW_CONFIRM LV_OBJ_FLAG_USER_3 // the row of this bar waits for confirmation
 #define STATE_DISABLED  LV_STATE_USER_1
 #define STATE_ROW       LV_STATE_USER_2 // in the selected row
 #define STATE_EDIT      LV_STATE_USER_3 // being adjusted with the dial
@@ -132,15 +132,6 @@ typedef struct {
     int max;
 } panel_arr_t;
 
-struct menu_obj_s {
-    lv_obj_t *cont;
-    lv_obj_t *icon;
-};
-enum {
-    LV_MENU_ITEM_BUILDER_VARIANT_1,
-    LV_MENU_ITEM_BUILDER_VARIANT_2
-};
-typedef uint8_t lv_menu_builder_variant_t;
 
 extern bool g_sdcard_enable;
 extern bool g_sdcard_ready;
@@ -150,13 +141,13 @@ extern bool g_scanning;
 extern bool g_latency_locked;
 extern source_info_t g_source_info;
 
-int create_text(struct menu_obj_s *s, lv_obj_t *parent, bool is_icon, const char *txt,
-                lv_menu_builder_variant_t builder_variant);
+void create_page_title(lv_obj_t *parent, const char *name);
 
 void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row);
 
 void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, const lv_font_t *font);
 
+lv_obj_t *create_progress_bar_item(lv_obj_t *parent, int row);
 void update_slider_item_with_value(slider_group_t *slider_group, int value);
 
 void create_btn_item(lv_obj_t *parent, const char *name, int col, int row);
@@ -188,6 +179,7 @@ void create_select_item(panel_arr_t *arr, lv_obj_t *parent);
 void set_select_item(const panel_arr_t *arr, int row);
 void row_bar_show(lv_obj_t *bar, bool visible);
 void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text);
+bool rows_are_editing(const panel_arr_t *arr);
 void slider_set_editing(slider_group_t *slider_group, bool editing);
 
 void slider_show(slider_group_t *slider_group, bool visible);

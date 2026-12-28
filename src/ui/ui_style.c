@@ -7,7 +7,8 @@ lv_style_transition_dsc_t transition_dsc;
 
 lv_style_t style_rootmenu;
 lv_style_t style_submenu;
-lv_style_t style_statusbar;
+lv_style_t style_highlight_bg;
+lv_style_t style_highlight_text;
 lv_style_t style_subpage;
 lv_style_t style_context;
 lv_style_t style_silder_main;
@@ -58,6 +59,8 @@ void style_set_highlight(int highlight) {
     current_highlight = highlight;
 
     const lv_color_t color = style_highlight_color();
+    lv_style_set_bg_color(&style_highlight_bg, color);
+    lv_style_set_text_color(&style_highlight_text, color);
     lv_style_set_bg_color(&style_silder_indicator, color);
     lv_style_set_text_color(&style_option_current, color);
     lv_style_set_bg_color(&style_dropdown_list_current, color);
@@ -123,12 +126,10 @@ int style_init(void) {
     lv_style_set_pad_right(&style_subpage, 0);
     lv_style_set_radius(&style_subpage, 0);
 
-    lv_style_reset(&style_statusbar);
-    lv_style_init(&style_statusbar);
-    lv_style_set_bg_color(&style_statusbar, lv_color_make(19, 19, 19));
-    // lv_style_set_border_width(&style_statusbar, 2);
-    // lv_style_set_border_color(&style_statusbar, lv_palette_main(LV_PALETTE_RED));
-    // lv_style_set_text_color(&style_statusbar, lv_color_hex(TEXT_COLOR_DEFAULT));
+    lv_style_init(&style_highlight_bg);
+    lv_style_set_bg_opa(&style_highlight_bg, LV_OPA_COVER);
+
+    lv_style_init(&style_highlight_text);
 
     lv_style_reset(&style_silder_main);
     lv_style_init(&style_silder_main);

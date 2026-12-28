@@ -1,5 +1,6 @@
 # Image adjustment strip
-up 2
+up
+click
 click
 wait 1500
 shot strip

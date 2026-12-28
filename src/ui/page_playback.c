@@ -63,7 +63,6 @@ static void page_playback_on_click(uint8_t key, int sel) {
 }
 
 static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
-    char buf[128];
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(page, UI_PAGE_VIEW_SIZE);
@@ -72,11 +71,7 @@ static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_t *section = lv_menu_section_create(page);
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
-#if HDZBOXPRO
-    lv_obj_set_style_pad_top(section, 68, 0);
-#endif
-    snprintf(buf, sizeof(buf), "%s:", _lang("Playback"));
-    create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
+    create_page_title(section, "Playback");
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -122,14 +117,6 @@ static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
                        pb_ui[pos].y + UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + 10);
     }
 
-    lv_obj_t *label = lv_label_create(cont);
-    snprintf(buf, sizeof(buf), "*%s\n**%s", _lang("Long press the Enter button to exit"), _lang("Long press the Func button to delete"));
-    lv_label_set_text(label, buf);
-    lv_obj_set_style_text_font(label, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(label, 10, 700);
     status = create_msgbox_item(_lang("Status"), _lang("None"));
     lv_obj_add_flag(status, LV_OBJ_FLAG_HIDDEN);
     return page;

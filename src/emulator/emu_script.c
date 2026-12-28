@@ -6,6 +6,7 @@
 //   right, rightlong   short and long press of the right button
 //   wait <ms>          let the UI run
 //   shot <name>        save the current frame as <name>.bmp
+//   snap <name>        the same without waiting, for animations and progress bars
 //   quit               exit the emulator (implied at the end of the script)
 
 #include "emu_script.h"
@@ -70,20 +71,28 @@ static lv_obj_tree_walk_res_t rewind_gif(lv_obj_t *obj, void *user_data) {
     return LV_OBJ_TREE_WALK_NEXT;
 }
 
-static bool save_frame(const char *name) {
+static bool save_frame(const char *name, int settle_ms) {
     char path[256];
     bool ok = false;
     snprintf(path, sizeof(path), "%s.bmp", name);
 
     // Blocking work, such as a channel scan or a video mode switch, holds the
     // mutex. Wait for it to finish, then give the UI time to settle.
-    pthread_mutex_lock(&lvgl_mutex);
-    pthread_mutex_unlock(&lvgl_mutex);
-    usleep(SHOT_SETTLE_MS * 1000);
+    bool locked = true;
+    if (settle_ms) {
+        pthread_mutex_lock(&lvgl_mutex);
+        pthread_mutex_unlock(&lvgl_mutex);
+        usleep(settle_ms * 1000);
+        pthread_mutex_lock(&lvgl_mutex);
+    } else {
+        // Do not wait for blocking work, but save what it shows, such as its progress
+        locked = pthread_mutex_trylock(&lvgl_mutex) == 0;
+    }
 
-    pthread_mutex_lock(&lvgl_mutex);
-    lv_obj_tree_walk(lv_scr_act(), rewind_gif, NULL);
-    lv_refr_now(NULL);
+    if (locked) {
+        lv_obj_tree_walk(lv_scr_act(), rewind_gif, NULL);
+        lv_refr_now(NULL);
+    }
     if (frame_pixels) {
         SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom(
             (void *)frame_pixels, frame_width, frame_height, 32, frame_stride, SDL_PIXELFORMAT_RGB888);
@@ -92,7 +101,9 @@ static bool save_frame(const char *name) {
             SDL_FreeSurface(surface);
         }
     }
-    pthread_mutex_unlock(&lvgl_mutex);
+    if (locked) {
+        pthread_mutex_unlock(&lvgl_mutex);
+    }
     return ok;
 }
 
@@ -129,8 +140,8 @@ static void *script_thread(void *arg) {
             tap_key(SDLK_a, LONG_PRESS_MS);
         } else if (!strcmp(cmd, "wait")) {
             usleep(count * 1000);
-        } else if (!strcmp(cmd, "shot") && param[0]) {
-            if (!save_frame(param)) {
+        } else if ((!strcmp(cmd, "shot") || !strcmp(cmd, "snap")) && param[0]) {
+            if (!save_frame(param, !strcmp(cmd, "shot") ? SHOT_SETTLE_MS : 0)) {
                 fprintf(stderr, "emu_script: line %d: could not save %s\n", line_no, param);
                 _exit(1);
             }

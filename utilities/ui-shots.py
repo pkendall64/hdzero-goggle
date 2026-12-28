@@ -67,7 +67,7 @@ def pixels(path):
 
 
 def run_script(binary, script, out):
-    expected = [l.split()[1] for l in script.read_text().splitlines() if l.startswith('shot ')]
+    expected = [l.split()[1] for l in script.read_text().splitlines() if l.startswith(('shot ', 'snap '))]
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         (tmp / 'setting.ini').write_text(SETTINGS)

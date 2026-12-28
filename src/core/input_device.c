@@ -294,7 +294,9 @@ static void btn_press(void) // long press left key
     pthread_mutex_lock(&lvgl_mutex);
 
     g_autoscan_exit = true;
-    if (g_app_state == APP_STATE_MAINMENU) // Main menu -> Video
+    if (g_app_state == APP_STATE_MAINMENU && main_menu_close_group()) {
+        // Pages of a group -> Main menu
+    } else if (g_app_state == APP_STATE_MAINMENU) // Main menu -> Video
     {
         app_exit_menu();
         app_state_push(APP_STATE_VIDEO);
@@ -387,7 +389,9 @@ static void btn_click(void) // short press enter key
     pthread_mutex_lock(&lvgl_mutex);
 
     autoscan_exit();
-    if (g_app_state == APP_STATE_MAINMENU) {
+    if (g_app_state == APP_STATE_MAINMENU && main_menu_open_group()) {
+        // Main menu -> Pages of a group
+    } else if (g_app_state == APP_STATE_MAINMENU) {
         LOGI("level = 1");
         app_state_push(APP_STATE_SUBMENU);
         submenu_enter();

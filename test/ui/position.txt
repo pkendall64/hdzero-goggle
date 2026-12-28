@@ -1,5 +1,7 @@
 # OSD page, highlight color and the OSD element position editor
-up 3
+up
+click
+up
 click
 up
 shot osd-highlight-blue
