@@ -233,6 +233,9 @@ int style_init(void) {
     lv_style_set_text_color(&style_dropdown_list, lv_color_hex(TEXT_COLOR_DEFAULT));
     lv_style_set_border_width(&style_dropdown_list, 0);
     lv_style_set_radius(&style_dropdown_list, UI_OPTION_RADIUS);
+    // a gap to what is behind the list
+    lv_style_set_outline_width(&style_dropdown_list, UI_OPTION_RADIUS);
+    lv_style_set_outline_color(&style_dropdown_list, lv_color_black());
 
     lv_style_init(&style_dropdown_list_current);
     lv_style_set_bg_opa(&style_dropdown_list_current, LV_OPA_COVER);

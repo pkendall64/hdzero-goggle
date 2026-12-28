@@ -29,10 +29,8 @@
 bool status_displayed = false;
 lv_obj_t *status;
 LV_IMG_DECLARE(img_star);
-LV_IMG_DECLARE(img_arrow1);
 
-static lv_coord_t col_dsc[] = {UI_PLAYBACK_COLS};
-static lv_coord_t row_dsc[] = {UI_PLAYBACK_ROWS};
+static lv_obj_t *label_position;
 
 static media_db_t media_db;
 static pb_ui_item_t pb_ui[ITEMS_LAYOUT_CNT];
@@ -62,6 +60,49 @@ static void page_playback_on_click(uint8_t key, int sel) {
     pb_key(key);
 }
 
+static void select_pb_item(pb_ui_item_t *item, bool selected) {
+    if (selected) {
+        lv_obj_add_state(item->_card, STATE_ROW);
+        lv_obj_add_state(item->_label, STATE_ROW);
+    } else {
+        lv_obj_clear_state(item->_card, STATE_ROW);
+        lv_obj_clear_state(item->_label, STATE_ROW);
+    }
+}
+
+// A preview with the name of the file below it
+static void create_pb_item(lv_obj_t *parent, pb_ui_item_t *item) {
+    const lv_font_t *font = UI_PAGE_TEXT_FONT;
+    const lv_coord_t label_y = UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + UI_PAGE_PLAYBACK_ITEM_PAD;
+
+    item->_card = lv_obj_create(parent);
+    lv_obj_remove_style_all(item->_card);
+    lv_obj_clear_flag(item->_card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(item->_card, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(item->_card, UI_PAGE_PLAYBACK_ITEM_PREVIEW_W + 2 * UI_PAGE_PLAYBACK_ITEM_PAD,
+                    label_y + font->line_height + 2 * UI_PAGE_PLAYBACK_ITEM_PAD);
+    lv_obj_set_style_pad_all(item->_card, UI_PAGE_PLAYBACK_ITEM_PAD, 0);
+    lv_obj_add_style(item->_card, &style_select, STATE_ROW);
+
+    item->_img = lv_img_create(item->_card);
+    lv_obj_set_size(item->_img, UI_PAGE_PLAYBACK_ITEM_PREVIEW_W, UI_PAGE_PLAYBACK_ITEM_PREVIEW_H);
+
+    item->_star = lv_img_create(item->_card);
+    lv_img_set_src(item->_star, &img_star);
+    lv_obj_set_pos(item->_star, UI_PAGE_PLAYBACK_ITEM_PAD, UI_PAGE_PLAYBACK_ITEM_PAD);
+
+    item->_label = lv_label_create(item->_card);
+    lv_label_set_long_mode(item->_label, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(item->_label, UI_PAGE_PLAYBACK_ITEM_PREVIEW_W, font->line_height);
+    lv_obj_set_pos(item->_label, 0, label_y);
+    lv_obj_set_style_text_font(item->_label, font, 0);
+    lv_obj_set_style_text_color(item->_label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_add_style(item->_label, &style_row_text, STATE_ROW);
+    lv_obj_set_style_pad_left(item->_label, UI_PAGE_PLAYBACK_ITEM_PAD, 0);
+
+    item->state = ITEM_STATE_INVISIBLE;
+}
+
 static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
@@ -71,50 +112,19 @@ static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_t *section = lv_menu_section_create(page);
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
-    create_page_title(section, "Playback");
+    label_position = create_page_aside(create_page_title(section, "Playback"));
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
     lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(cont, &style_context, LV_PART_MAIN);
 
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(cont, UI_PAGE_PLAYBACK_ITEM_GAP_W, 0);
+    lv_obj_set_style_pad_row(cont, UI_PAGE_PLAYBACK_ITEM_GAP_H, 0);
+
     for (uint32_t pos = 0; pos < ITEMS_LAYOUT_CNT; pos++) {
-        pb_ui[pos]._img = lv_img_create(cont);
-        lv_obj_set_size(pb_ui[pos]._img, UI_PAGE_PLAYBACK_ITEM_PREVIEW_W, UI_PAGE_PLAYBACK_ITEM_PREVIEW_H);
-        lv_obj_add_flag(pb_ui[pos]._img, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_style(pb_ui[pos]._img, &style_pb_dark, LV_PART_MAIN);
-
-        pb_ui[pos]._arrow = lv_img_create(cont);
-        lv_img_set_src(pb_ui[pos]._arrow, &img_arrow1);
-        lv_obj_add_flag(pb_ui[pos]._arrow, LV_OBJ_FLAG_HIDDEN);
-
-        pb_ui[pos]._star = lv_img_create(cont);
-        lv_img_set_src(pb_ui[pos]._star, &img_star);
-        lv_obj_add_flag(pb_ui[pos]._star, LV_OBJ_FLAG_HIDDEN);
-
-        pb_ui[pos]._label = lv_label_create(cont);
-        lv_obj_set_style_text_font(pb_ui[pos]._label, UI_PAGE_TEXT_FONT, 0);
-        lv_obj_set_style_text_color(pb_ui[pos]._label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-        lv_label_set_long_mode(pb_ui[pos]._label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-        lv_obj_set_style_text_align(pb_ui[pos]._label, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_add_flag(pb_ui[pos]._label, LV_OBJ_FLAG_HIDDEN);
-
-        pb_ui[pos].x = pos % ITEMS_LAYOUT_COLS;
-        pb_ui[pos].y = (uint32_t)((double)(pos) / (double)(ITEMS_LAYOUT_COLS));
-
-        pb_ui[pos].x = PB_X_START + pb_ui[pos].x * (UI_PAGE_PLAYBACK_ITEM_PREVIEW_W + ITEM_GAP_W);
-        pb_ui[pos].y = PB_Y_START + pb_ui[pos].y * (UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + ITEM_GAP_H);
-        pb_ui[pos].state = ITEM_STATE_INVISIBLE;
-
-        lv_obj_set_pos(pb_ui[pos]._img, pb_ui[pos].x + (ITEM_GAP_W >> 1), pb_ui[pos].y);
-
-        lv_obj_set_pos(pb_ui[pos]._arrow, pb_ui[pos].x + (UI_PAGE_PLAYBACK_ITEM_PREVIEW_W >> 2) - 10,
-                       pb_ui[pos].y + UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + 10);
-
-        lv_obj_set_pos(pb_ui[pos]._star, pb_ui[pos].x + 5, pb_ui[pos].y);
-
-        lv_obj_set_pos(pb_ui[pos]._label, pb_ui[pos].x + (UI_PAGE_PLAYBACK_ITEM_PREVIEW_W >> 2) + ITEM_GAP_W,
-                       pb_ui[pos].y + UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + 10);
+        create_pb_item(cont, &pb_ui[pos]);
     }
 
     status = create_msgbox_item(_lang("Status"), _lang("None"));
@@ -125,20 +135,11 @@ static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
 static void show_pb_item(uint8_t pos, char *label, bool star) {
     char fname[256];
     if (pb_ui[pos].state == ITEM_STATE_INVISIBLE) {
-        lv_obj_add_flag(pb_ui[pos]._img, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(pb_ui[pos]._label, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(pb_ui[pos]._arrow, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(pb_ui[pos]._star, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(pb_ui[pos]._card, LV_OBJ_FLAG_HIDDEN);
         return;
     }
 
     lv_label_set_text(pb_ui[pos]._label, label);
-    lv_obj_clear_flag(pb_ui[pos]._label, LV_OBJ_FLAG_HIDDEN);
-
-    const lv_coord_t labelPosX = pb_ui[pos].x + (UI_PAGE_PLAYBACK_ITEM_PREVIEW_W - lv_txt_get_width(label, strlen(label) - 2, &lv_font_montserrat_26, 0, 0)) / 2;
-    const lv_coord_t labelPosY = pb_ui[pos].y + UI_PAGE_PLAYBACK_ITEM_PREVIEW_H + 10;
-    lv_obj_set_pos(pb_ui[pos]._label, labelPosX, labelPosY);
-    lv_obj_set_pos(pb_ui[pos]._arrow, labelPosX - lv_obj_get_width(pb_ui[pos]._arrow) - 5, labelPosY);
 
     snprintf(fname, sizeof(fname), "%s/%s." REC_packJPG, TMP_DIR, label);
     if (fs_file_exists(fname))
@@ -147,15 +148,14 @@ static void show_pb_item(uint8_t pos, char *label, bool star) {
         osd_resource_path(fname, "%s", OSD_RESOURCE_720, DEF_VIDEOICON);
     lv_img_set_src(pb_ui[pos]._img, fname);
 
-    if (pb_ui[pos].state == ITEM_STATE_HIGHLIGHT) {
-        lv_obj_remove_style(pb_ui[pos]._img, &style_pb_dark, LV_PART_MAIN);
-        lv_obj_add_style(pb_ui[pos]._img, &style_pb, LV_PART_MAIN);
-        lv_obj_clear_flag(pb_ui[pos]._arrow, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_remove_style(pb_ui[pos]._img, &style_pb, LV_PART_MAIN);
-        lv_obj_add_style(pb_ui[pos]._img, &style_pb_dark, LV_PART_MAIN);
-        lv_obj_add_flag(pb_ui[pos]._arrow, LV_OBJ_FLAG_HIDDEN);
+    // show the middle of previews that are larger than the card
+    lv_img_header_t header;
+    if (lv_img_decoder_get_info(fname, &header) == LV_RES_OK) {
+        lv_img_set_offset_x(pb_ui[pos]._img, LV_MIN(0, (UI_PAGE_PLAYBACK_ITEM_PREVIEW_W - header.w) / 2));
+        lv_img_set_offset_y(pb_ui[pos]._img, LV_MIN(0, (UI_PAGE_PLAYBACK_ITEM_PREVIEW_H - header.h) / 2));
     }
+
+    select_pb_item(&pb_ui[pos], pb_ui[pos].state == ITEM_STATE_HIGHLIGHT);
 
     if (star) {
         lv_obj_clear_flag(pb_ui[pos]._star, LV_OBJ_FLAG_HIDDEN);
@@ -163,7 +163,7 @@ static void show_pb_item(uint8_t pos, char *label, bool star) {
         lv_obj_add_flag(pb_ui[pos]._star, LV_OBJ_FLAG_HIDDEN);
     }
 
-    lv_obj_clear_flag(pb_ui[pos]._img, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(pb_ui[pos]._card, LV_OBJ_FLAG_HIDDEN);
 }
 
 int get_videofile_cnt() {
@@ -343,6 +343,14 @@ static void update_page() {
             show_pb_item(i, NULL, false);
         }
     }
+
+    if (media_db.count) {
+        const uint32_t first = page_num * ITEMS_LAYOUT_CNT + 1;
+        const uint32_t last = LV_MIN(first + ITEMS_LAYOUT_CNT - 1, media_db.count);
+        lv_label_set_text_fmt(label_position, "%d-%d / %d", (int)first, (int)last, media_db.count);
+    } else {
+        lv_label_set_text(label_position, "");
+    }
 }
 
 static void update_item(uint8_t cur_pos, uint8_t lst_pos) {
@@ -350,13 +358,8 @@ static void update_item(uint8_t cur_pos, uint8_t lst_pos) {
         return;
     }
 
-    lv_obj_clear_flag(pb_ui[cur_pos]._arrow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_style(pb_ui[cur_pos]._img, &style_pb_dark, LV_PART_MAIN);
-    lv_obj_add_style(pb_ui[cur_pos]._img, &style_pb, LV_PART_MAIN);
-
-    lv_obj_add_flag(pb_ui[lst_pos]._arrow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_style(pb_ui[lst_pos]._img, &style_pb, LV_PART_MAIN);
-    lv_obj_add_style(pb_ui[lst_pos]._img, &style_pb_dark, LV_PART_MAIN);
+    select_pb_item(&pb_ui[cur_pos], true);
+    select_pb_item(&pb_ui[lst_pos], false);
 }
 
 static void mark_video_file(int const seq) {
@@ -420,6 +423,7 @@ static void page_playback_enter() {
     if (ret == 0) {
         // no files found, back out
         submenu_exit();
+        lv_label_set_text(label_position, _lang("No recordings found"));
     }
 }
 

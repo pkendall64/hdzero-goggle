@@ -24,9 +24,9 @@ extern void (*sdcard_ready_cb)();
  */
 typedef enum {
     ITEM_LOGGING,
-    ITEM_FORMAT,
     ITEM_REPAIR,
     ITEM_CLEAR_DVR,
+    ITEM_FORMAT,
     ITEM_BACK,
 
     ITEM_LIST_TOTAL
@@ -58,6 +58,10 @@ typedef struct {
     lv_obj_t *format_sd;
     lv_obj_t *repair_sd;
     lv_obj_t *clear_dvr;
+    lv_obj_t *free_space;
+    lv_obj_t *format_sd_state;
+    lv_obj_t *repair_sd_state;
+    lv_obj_t *clear_dvr_state;
     int confirm_format;
     int confirm_repair;
     int confirm_clear;
@@ -129,13 +133,22 @@ static void page_storage_update_controls() {
 /**
  * Cancel operation.
  */
+static void page_storage_show_free_space(void) {
+    char buf[64] = "";
+    if (g_sdcard_enable) {
+        snprintf(buf, sizeof(buf), "%.2fGB %s", sdcard_free_size() / 1024.0, _lang("available"));
+    }
+    lv_label_set_text(page_storage.free_space, buf);
+}
+
 static void page_storage_cancel() {
     page_storage.confirm_format = 0;
     page_storage.confirm_repair = 0;
     page_storage.confirm_clear = 0;
-    row_set_message(page_storage.format_sd, ROW_TONE_NONE, _lang("Format SD Card"));
-    row_set_message(page_storage.repair_sd, ROW_TONE_NONE, _lang("Repair SD Card"));
-    row_set_message(page_storage.clear_dvr, ROW_TONE_NONE, _lang("Clear DVR Folder"));
+    page_storage_show_free_space();
+    row_set_message(page_storage.format_sd_state, ROW_TONE_NONE, "");
+    row_set_message(page_storage.repair_sd_state, ROW_TONE_NONE, "");
+    row_set_message(page_storage.clear_dvr_state, ROW_TONE_NONE, "");
 }
 
 /**
@@ -398,7 +411,7 @@ static lv_obj_t *page_storage_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    create_page_title(section, "Storage");
+    page_storage.free_space = create_page_aside(create_page_title(section, "Storage"));
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -412,22 +425,19 @@ static lv_obj_t *page_storage_create(lv_obj_t *parent, panel_arr_t *arr) {
 
     create_select_item(arr, cont);
 
-    create_btn_group_item(&page_storage.logging, cont, 2, _lang("Logging"), _lang("On"), _lang("Off"), "", "", 0);
+    create_btn_group_item(&page_storage.logging, cont, 2, _lang("Logging"), _lang("On"), _lang("Off"), "", "", ITEM_LOGGING);
     btn_group_set_sel(&page_storage.logging, g_setting.storage.logging ? 0 : 1);
 
-    page_storage.format_sd = create_label_item(cont, _lang("Format SD Card"), 1, 1, 3);
-    page_storage.repair_sd = create_label_item(cont, _lang("Repair SD Card"), 1, 2, 3);
-    page_storage.clear_dvr = create_label_item(cont, _lang("Clear DVR Folder"), 1, 3, 3);
+    page_storage.format_sd = create_label_item(cont, _lang("Format SD Card"), 1, ITEM_FORMAT, 2);
+    page_storage.format_sd_state = create_value_item(cont, "", ITEM_FORMAT);
+    page_storage.repair_sd = create_label_item(cont, _lang("Repair SD Card"), 1, ITEM_REPAIR, 2);
+    page_storage.repair_sd_state = create_value_item(cont, "", ITEM_REPAIR);
+    page_storage.clear_dvr = create_label_item(cont, _lang("Clear DVR Folder"), 1, ITEM_CLEAR_DVR, 2);
+    page_storage.clear_dvr_state = create_value_item(cont, "", ITEM_CLEAR_DVR);
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
-    page_storage.back = create_label_item(cont, buf, 1, 4, 1);
+    page_storage.back = create_label_item(cont, buf, 1, ITEM_BACK, 1);
 
-    page_storage.note = lv_label_create(cont);
-    lv_obj_set_style_text_font(page_storage.note, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(page_storage.note, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(page_storage.note, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(page_storage.note, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(page_storage.note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(page_storage.note, LV_GRID_ALIGN_START, 1, 4, LV_GRID_ALIGN_START, 5, 2);
+    page_storage.note = create_note_item(cont, "", ITEM_LIST_TOTAL);
 
     page_storage.status = create_msgbox_item(_lang("Status"), _lang("None"));
     lv_obj_add_flag(page_storage.status, LV_OBJ_FLAG_HIDDEN);
@@ -500,12 +510,12 @@ static void page_storage_on_click(uint8_t key, int sel) {
                 page_storage.confirm_format = 2;
                 page_storage_format_sd_timer = lv_timer_create(page_storage_format_sd_timer_cb, 1000, NULL);
                 lv_timer_set_repeat_count(page_storage_format_sd_timer, 1);
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Format SD Card"), _lang("Formatting"));
-                row_set_message(page_storage.format_sd, ROW_TONE_WARN, buf);
+                snprintf(buf, sizeof(buf), "%s...", _lang("Formatting"));
+                row_set_message(page_storage.format_sd_state, ROW_TONE_WARN, buf);
             } else {
                 page_storage.confirm_format = 1;
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Format SD Card"), _lang("Click to confirm or Scroll to cancel"));
-                row_set_message(page_storage.format_sd, ROW_TONE_CONFIRM, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm"));
+                row_set_message(page_storage.format_sd_state, ROW_TONE_CONFIRM, buf);
             }
         }
         break;
@@ -515,13 +525,13 @@ static void page_storage_on_click(uint8_t key, int sel) {
                 page_storage.confirm_repair = 2;
                 page_storage_repair_sd_timer = lv_timer_create(page_storage_repair_sd_timer_cb, 1000, NULL);
                 lv_timer_set_repeat_count(page_storage_repair_sd_timer, 1);
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Repair SD Card"), _lang("Repairing"));
-                row_set_message(page_storage.repair_sd, ROW_TONE_WARN, buf);
+                snprintf(buf, sizeof(buf), "%s...", _lang("Repairing"));
+                row_set_message(page_storage.repair_sd_state, ROW_TONE_WARN, buf);
 
             } else {
                 page_storage.confirm_repair = 1;
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Repair SD Card"), _lang("Click to confirm or Scroll to cancel"));
-                row_set_message(page_storage.repair_sd, ROW_TONE_CONFIRM, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm"));
+                row_set_message(page_storage.repair_sd_state, ROW_TONE_CONFIRM, buf);
             }
         }
         break;
@@ -529,22 +539,22 @@ static void page_storage_on_click(uint8_t key, int sel) {
         if (!page_storage.disable_controls) {
             if (page_storage.confirm_clear) {
                 page_storage.confirm_clear = 2;
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Clear DVR Folder"), _lang("Removing"));
-                row_set_message(page_storage.clear_dvr, ROW_TONE_WARN, buf);
+                snprintf(buf, sizeof(buf), "%s...", _lang("Removing"));
+                row_set_message(page_storage.clear_dvr_state, ROW_TONE_WARN, buf);
                 lv_timer_handler();
                 LOGI("Clear dvr folder");
                 char buf[256];
                 snprintf(buf, sizeof(buf), "rm -rf %s%s/*", REC_diskPATH, REC_packPATH);
                 system_exec(buf);
-                snprintf(buf, sizeof(buf), "%s: %s", _lang("Clear DVR Folder"), _lang("Done"));
-                row_set_message(page_storage.clear_dvr, ROW_TONE_SUCCESS, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Done"));
+                row_set_message(page_storage.clear_dvr_state, ROW_TONE_SUCCESS, buf);
                 LOGI("Clear done");
                 page_storage.confirm_clear = 3;
                 g_sdcard_det_req = 1;
             } else {
                 page_storage.confirm_clear = 1;
-                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Clear DVR Folder"), _lang("Click to confirm or Scroll to cancel"));
-                row_set_message(page_storage.clear_dvr, ROW_TONE_CONFIRM, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm"));
+                row_set_message(page_storage.clear_dvr_state, ROW_TONE_CONFIRM, buf);
             }
         }
         break;

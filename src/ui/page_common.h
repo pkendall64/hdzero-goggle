@@ -108,6 +108,7 @@ typedef struct {
 
 typedef enum {
     ROW_TONE_NONE = 0,
+    ROW_TONE_PENDING, // changed, but not applied yet
     ROW_TONE_CONFIRM, // waiting for another click
     ROW_TONE_WARN,    // failed, or must not be interrupted
     ROW_TONE_SUCCESS
@@ -141,7 +142,8 @@ extern bool g_scanning;
 extern bool g_latency_locked;
 extern source_info_t g_source_info;
 
-void create_page_title(lv_obj_t *parent, const char *name);
+lv_obj_t *create_page_title(lv_obj_t *parent, const char *name);
+lv_obj_t *create_page_aside(lv_obj_t *title);
 
 void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row);
 
@@ -160,7 +162,9 @@ lv_obj_t *create_msgbox_item(const char *title, const char *message);
 
 lv_obj_t *create_label_item(lv_obj_t *parent, const char *name, int col, int row, int cols);
 
-lv_obj_t *create_info_item(lv_obj_t *parent, const char *name, int col, int row, int cols);
+lv_obj_t *create_value_item(lv_obj_t *parent, const char *text, int row);
+
+lv_obj_t *create_note_item(lv_obj_t *parent, const char *text, int row);
 
 void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1,
                                    const char *name2, const char *name3, int row, int height, const lv_font_t *font);

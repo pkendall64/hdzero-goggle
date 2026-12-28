@@ -1,0 +1,48 @@
+# States of the pages with their own layout.
+down
+click
+down 2
+click
+up
+shot firmware-reset-row
+press
+down
+click
+up 6
+shot clock-format-row
+down
+click
+up
+click
+shot clock-changed
+up 2
+shot clock-changed-set-row
+press
+press
+down
+click
+up
+click
+shot wifi-basic
+up 2
+click
+shot wifi-basic-changed
+up 3
+shot wifi-basic-apply
+click
+shot wifi-basic-confirm
+down 5
+click
+shot wifi-advanced
+click
+shot wifi-system
+press
+up
+click
+up
+click
+shot head-tracker-on
+up
+click
+shot head-tracker-calibrate
+press

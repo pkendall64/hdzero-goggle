@@ -56,12 +56,6 @@ typedef struct {
     char entry[32];
 } dropdown_list_t;
 
-typedef struct {
-    lv_obj_t *date;
-    lv_obj_t *time;
-    lv_obj_t *format;
-} date_time_t;
-
 /**
  *  Globals
  */
@@ -71,9 +65,9 @@ static lv_coord_t row_dsc[] = {UI_CLOCK_ROWS};
 static item_t page_clock_items[ITEM_LIST_TOTAL] = {0};
 static int page_clock_item_selected = ITEM_YEAR;
 static int page_clock_item_focused = 0;
-static date_time_t page_clock_datetime = {0};
+static lv_obj_t *page_clock_datetime = NULL;
+static lv_obj_t *page_clock_set_clock_state = NULL;
 static dropdown_list_t page_clock_options[ITEM_SECOND + 1];
-static lv_timer_t *page_clock_set_clock_pending_timer = NULL;
 static lv_timer_t *page_clock_set_clock_timer = NULL;
 static int page_clock_set_clock_confirm = 0;
 static int page_clock_is_dirty = 0;
@@ -139,17 +133,18 @@ static void page_clock_build_options_from_date(struct rtc_date *date) {
 }
 
 /**
- * Create a dropdown object and populate options.
+ * Create a row with a dropdown object and populate options.
  */
 static void page_clock_create_dropdown(lv_obj_t *parent,
                                        ITEM_LIST item,
-                                       int option,
-                                       int col,
-                                       int row) {
+                                       const char *name,
+                                       int option) {
     char text[512];
     snprintf(text, sizeof(text), "%d", option);
 
-    page_clock_items[item].data.obj = create_dropdown_item(parent, page_clock_options[item].list, col, row, UI_PAGE_DROPDOWN_SIZE, 1, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    create_label_item(parent, name, 1, item, 2);
+    page_clock_items[item].data.obj = create_dropdown_item(parent, page_clock_options[item].list, 3, item, UI_PAGE_DROPDOWN_SIZE, 3, LV_GRID_ALIGN_END, UI_PAGE_TEXT_FONT);
+    lv_obj_set_style_translate_x(page_clock_items[item].data.obj, UI_OPTION_PAD - UI_ROW_PAD, 0);
     page_clock_items[item].type = ITEM_TYPE_OBJ;
 
     int index = page_clock_get_dropdown_index(item, text);
@@ -159,52 +154,11 @@ static void page_clock_create_dropdown(lv_obj_t *parent,
 }
 
 /**
- * Util used for initializing objects held within the datetime_t structure.
- */
-static lv_obj_t *page_clock_create_datetime_item_attr(lv_obj_t *parent, int row) {
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, "");
-    lv_obj_set_style_text_font(label, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(label, UI_CLOCK_DATE_PAD, 0);
-    lv_obj_set_style_pad_left(label, 0, 0);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, 1, 4, LV_GRID_ALIGN_START, row, 2);
-    return label;
-}
-
-/**
- * Create a datetime_t object and initialize their respective fields.
- */
-static void page_clock_create_datetime_item(lv_obj_t *parent, int row) {
-    page_clock_datetime.date = page_clock_create_datetime_item_attr(parent, row);
-    lv_obj_set_style_pad_left(page_clock_datetime.date, 0, 0);
-    page_clock_datetime.time = page_clock_create_datetime_item_attr(parent, row);
-    lv_obj_set_style_pad_left(page_clock_datetime.time, 100, 0);
-    page_clock_datetime.format = page_clock_create_datetime_item_attr(parent, row);
-    lv_obj_set_style_pad_left(page_clock_datetime.format, 170, 0);
-}
-
-/**
- * Clear all visible fields from datetime_t objects.
- */
-static void page_clock_clear_datetime() {
-    lv_label_set_text(page_clock_datetime.date, "");
-    lv_label_set_text(page_clock_datetime.time, "");
-    lv_label_set_text(page_clock_datetime.format, "");
-}
-
-/**
  * Display the YYYY/MM/DD HH:MM:SS FMT within the menu.
  */
 static void page_clock_refresh_datetime() {
-    char text[128];
     struct rtc_date date;
     rtc_get_clock(&date);
-
-    snprintf(text, sizeof(text), "%04d/%02d/%02d", date.year, date.month, date.day);
-    lv_label_set_text(page_clock_datetime.date, text);
 
     int hour = date.hour;
     if (g_setting.clock.format == 0) {
@@ -213,10 +167,9 @@ static void page_clock_refresh_datetime() {
         }
         hour = hour == 0 ? 12 : hour;
     }
-    snprintf(text, sizeof(text), "%02d:%02d:%02d", hour, date.min, date.sec);
-    lv_label_set_text(page_clock_datetime.time, text);
-    snprintf(text, sizeof(text), "%s", g_setting.clock.format == 0 ? (date.hour > 11 ? _lang("PM") : _lang("AM")) : "");
-    lv_label_set_text(page_clock_datetime.format, text);
+    lv_label_set_text_fmt(page_clock_datetime, "%04d/%02d/%02d  %02d:%02d:%02d %s",
+                          date.year, date.month, date.day, hour, date.min, date.sec,
+                          g_setting.clock.format == 0 ? (date.hour > 11 ? _lang("PM") : _lang("AM")) : "");
 }
 
 /**
@@ -224,23 +177,19 @@ static void page_clock_refresh_datetime() {
  */
 static void page_clock_refresh_styles() {
     for (int i = 0; i < ITEM_LIST_TOTAL; ++i) {
-        if (page_clock_items[i].panel) {
-            row_bar_show(page_clock_items[i].panel, false);
-        }
-
-        switch (page_clock_items[i].type) {
-        case ITEM_TYPE_OBJ:
-            lv_obj_remove_style(page_clock_items[i].data.obj, &style_dropdown, LV_PART_MAIN);
-            break;
-        }
+        row_bar_show(page_clock_items[i].panel, false);
     }
 }
 
 /**
- * Set the 'Set Clock' text back to it's initial text and colored state.
+ * Show next to `Set Clock` whether there are changes that are not set yet.
  */
 static void page_clock_set_clock_reset() {
-    row_set_message(page_clock_items[ITEM_SET_CLOCK].data.obj, ROW_TONE_NONE, _lang("Set Clock"));
+    if (page_clock_is_dirty) {
+        row_set_message(page_clock_set_clock_state, ROW_TONE_PENDING, _lang("Unsaved changes"));
+    } else {
+        row_set_message(page_clock_set_clock_state, ROW_TONE_NONE, "");
+    }
     page_clock_set_clock_confirm = 0;
 }
 
@@ -279,27 +228,6 @@ static void page_clock_build_date_from_selected(struct rtc_date *date) {
     date->min = atoi(text);
     lv_dropdown_get_selected_str(page_clock_items[ITEM_SECOND].data.obj, text, sizeof(text));
     date->sec = atoi(text);
-}
-
-/**
- * Callback timer when changes are pending, `Set Clock` will glow RED.
- */
-static void page_clock_set_clock_pending_cb(struct _lv_timer_t *timer) {
-    if (page_clock_is_dirty && !page_clock_set_clock_confirm) {
-        static int dir = 20;
-        static char text[128];
-        static uint8_t red = 150;
-        snprintf(text, sizeof(text), "#%02x0000 %s#", red, _lang("Set Clock"));
-        lv_label_set_text(page_clock_items[ITEM_SET_CLOCK].data.obj, text);
-        if (red >= 250) {
-            dir = -20;
-            red = 250;
-        } else if (red <= 150) {
-            dir = 20;
-            red = 150;
-        }
-        red += dir;
-    }
 }
 
 /**
@@ -363,7 +291,7 @@ static void page_clock_on_update(uint32_t delta_ms) {
     // reference on every call and alternates between tiny and huge values
     static uint32_t last_refresh_ms = 0;
 
-    if (!page_clock_datetime.date) {
+    if (!page_clock_datetime) {
         return;
     }
 
@@ -401,8 +329,8 @@ static void page_clock_set_clock_timer_cb(struct _lv_timer_t *timer) {
 
     rtc_set_clock(&page_clock_rtc_date);
     page_clock_refresh_datetime();
-    page_clock_set_clock_reset();
     page_clock_is_dirty = 0;
+    page_clock_set_clock_reset();
 }
 
 /**
@@ -422,7 +350,7 @@ static lv_obj_t *page_clock_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    create_page_title(section, "Clock");
+    page_clock_datetime = create_page_aside(create_page_title(section, "Clock"));
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -437,43 +365,34 @@ static lv_obj_t *page_clock_create(lv_obj_t *parent, panel_arr_t *arr) {
     create_select_item(arr, cont);
 
     // Current date/time or last saved setting.
-    page_clock_create_dropdown(cont, ITEM_YEAR, page_clock_rtc_date.year, 1, 0);
-    page_clock_create_dropdown(cont, ITEM_MONTH, page_clock_rtc_date.month, 2, 0);
-    page_clock_create_dropdown(cont, ITEM_DAY, page_clock_rtc_date.day, 3, 0);
-    page_clock_create_dropdown(cont, ITEM_HOUR, page_clock_rtc_date.hour, 1, 1);
-    page_clock_create_dropdown(cont, ITEM_MINUTE, page_clock_rtc_date.min, 2, 1);
-    page_clock_create_dropdown(cont, ITEM_SECOND, page_clock_rtc_date.sec, 3, 1);
+    page_clock_create_dropdown(cont, ITEM_YEAR, _lang("Year"), page_clock_rtc_date.year);
+    page_clock_create_dropdown(cont, ITEM_MONTH, _lang("Month"), page_clock_rtc_date.month);
+    page_clock_create_dropdown(cont, ITEM_DAY, _lang("Day"), page_clock_rtc_date.day);
+    page_clock_create_dropdown(cont, ITEM_HOUR, _lang("Hour"), page_clock_rtc_date.hour);
+    page_clock_create_dropdown(cont, ITEM_MINUTE, _lang("Minute"), page_clock_rtc_date.min);
+    page_clock_create_dropdown(cont, ITEM_SECOND, _lang("Second"), page_clock_rtc_date.sec);
 
     snprintf(buf, sizeof(buf), "%s/%s", _lang("AM"), _lang("PM"));
-    create_btn_group_item(&page_clock_items[ITEM_FORMAT].data.btn, cont, 2, _lang("Format"), buf, _lang("24 Hour"), "", "", 2);
+    create_btn_group_item(&page_clock_items[ITEM_FORMAT].data.btn, cont, 2, _lang("Format"), buf, _lang("24 Hour"), "", "", ITEM_FORMAT);
     page_clock_items[ITEM_FORMAT].type = ITEM_TYPE_BTN;
-    page_clock_items[ITEM_FORMAT].panel = arr->panel[2];
     btn_group_set_sel(&page_clock_items[ITEM_FORMAT].data.btn, g_setting.clock.format);
 
-    page_clock_items[ITEM_SET_CLOCK].data.obj = create_label_item(cont, _lang("Set Clock"), 1, 3, 3);
+    page_clock_items[ITEM_SET_CLOCK].data.obj = create_label_item(cont, _lang("Set Clock"), 1, ITEM_SET_CLOCK, 2);
     page_clock_items[ITEM_SET_CLOCK].type = ITEM_TYPE_BTN;
-    page_clock_items[ITEM_SET_CLOCK].panel = arr->panel[3];
+    page_clock_set_clock_state = create_value_item(cont, "", ITEM_SET_CLOCK);
 
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
-    page_clock_items[ITEM_BACK].data.obj = create_label_item(cont, buf, 1, 4, 1);
+    page_clock_items[ITEM_BACK].data.obj = create_label_item(cont, buf, 1, ITEM_BACK, 1);
     page_clock_items[ITEM_BACK].type = ITEM_TYPE_BTN;
-    page_clock_items[ITEM_BACK].panel = arr->panel[4];
 
-    page_clock_create_datetime_item(cont, 5);
-
-    if (rtc_has_battery() != 0) {
-        lv_obj_t *note = lv_label_create(cont);
-        snprintf(buf, sizeof(buf), "*%s.", _lang("Battery not installed or clock not configured"));
-        lv_label_set_text(note, buf);
-        lv_obj_set_style_text_font(note, UI_PAGE_LABEL_FONT, 0);
-        lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_text_color(note, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-        lv_obj_set_style_pad_top(note, UI_PAGE_TEXT_PAD, 0);
-        lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-        lv_obj_set_grid_cell(note, LV_GRID_ALIGN_START, 1, 4, LV_GRID_ALIGN_START, 6, 2);
+    for (int i = 0; i < ITEM_LIST_TOTAL; ++i) {
+        page_clock_items[i].panel = arr->panel[i];
     }
 
-    page_clock_clear_datetime();
+    if (rtc_has_battery() != 0) {
+        snprintf(buf, sizeof(buf), "%s.", _lang("Battery not installed or clock not configured"));
+        create_note_item(cont, buf, ITEM_LIST_TOTAL);
+    }
 
     return page;
 }
@@ -488,16 +407,16 @@ static void page_clock_enter() {
     rtc_get_clock(&page_clock_rtc_date);
     page_clock_build_options_from_date(&page_clock_rtc_date);
     page_clock_refresh_datetime();
-    lv_obj_add_style(page_clock_items[ITEM_YEAR].data.obj, &style_dropdown, LV_PART_MAIN);
+    row_bar_show(page_clock_items[ITEM_YEAR].panel, true);
 }
 
 /**
  * Main exit routine for this page.
  */
 static void page_clock_exit() {
+    page_clock_is_dirty = 0;
     page_clock_set_clock_reset();
     page_clock_refresh_styles();
-    page_clock_clear_datetime();
     page_clock_build_options_from_date(&page_clock_rtc_date);
 
     for (int i = 0; i < ITEM_LIST_TOTAL; ++i) {
@@ -507,9 +426,7 @@ static void page_clock_exit() {
         }
     }
 
-    page_clock_is_dirty = 0;
     page_clock_item_focused = 0;
-    page_clock_set_clock_confirm = 0;
     page_clock_item_selected = ITEM_YEAR;
 }
 
@@ -525,13 +442,8 @@ static void page_clock_on_roller(uint8_t key) {
     }
 
     // If a click was not previous pressed to confirm, then update is canceled.
-    page_clock_set_clock_confirm = 0;
-
+    page_clock_set_clock_reset();
     page_clock_refresh_styles();
-
-    if (!page_clock_is_dirty) {
-        page_clock_set_clock_reset();
-    }
 
     if (key == DIAL_KEY_UP) {
         if (!page_clock_item_focused) {
@@ -553,17 +465,7 @@ static void page_clock_on_roller(uint8_t key) {
         }
     }
 
-    if (page_clock_items[page_clock_item_selected].panel) {
-        row_bar_show(page_clock_items[page_clock_item_selected].panel, true);
-    }
-
-    switch (page_clock_items[page_clock_item_selected].type) {
-    case ITEM_TYPE_OBJ:
-        if (page_clock_items[page_clock_item_selected].data.obj->class_p == &lv_dropdown_class) {
-            lv_obj_add_style(page_clock_items[page_clock_item_selected].data.obj, &style_dropdown, LV_PART_MAIN);
-        }
-        break;
-    }
+    row_bar_show(page_clock_items[page_clock_item_selected].panel, true);
 }
 
 /**
@@ -587,13 +489,13 @@ static void page_clock_on_click(uint8_t key, int sel) {
     case ITEM_SET_CLOCK:
         if (page_clock_set_clock_confirm) {
             snprintf(buf, sizeof(buf), "%s %s...", _lang("Updating"), _lang("Clock"));
-            row_set_message(page_clock_items[ITEM_SET_CLOCK].data.obj, ROW_TONE_WARN, buf);
+            row_set_message(page_clock_set_clock_state, ROW_TONE_WARN, buf);
             page_clock_set_clock_timer = lv_timer_create(page_clock_set_clock_timer_cb, 1000, NULL);
             lv_timer_set_repeat_count(page_clock_set_clock_timer, 1);
             page_clock_set_clock_confirm = 2;
         } else {
-            snprintf(buf, sizeof(buf), "%s...", _lang("Click to confirm or Scroll to cancel"));
-            row_set_message(page_clock_items[ITEM_SET_CLOCK].data.obj, ROW_TONE_CONFIRM, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm"));
+            row_set_message(page_clock_set_clock_state, ROW_TONE_CONFIRM, buf);
             page_clock_set_clock_confirm = 1;
         }
         break;
@@ -615,10 +517,7 @@ static void page_clock_on_click(uint8_t key, int sel) {
             if (page_clock_items[page_clock_item_selected].last_option != option) {
                 page_clock_items[page_clock_item_selected].last_option = option;
                 page_clock_is_dirty = 1;
-                if (!page_clock_set_clock_pending_timer) {
-                    page_clock_set_clock_pending_timer = lv_timer_create(page_clock_set_clock_pending_cb, 50, NULL);
-                    lv_timer_set_repeat_count(page_clock_set_clock_pending_timer, -1);
-                }
+                page_clock_set_clock_reset();
             }
 
             if (page_clock_item_selected == ITEM_YEAR ||

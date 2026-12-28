@@ -101,21 +101,14 @@ static lv_obj_t *page_elrs_create(lv_obj_t *parent, panel_arr_t *arr) {
     snprintf(buf, sizeof(buf), "%s VTX", _lang("Send"));
     btn_vtx_send = create_label_item(cont, buf, 1, POS_VTX, 1);
     btn_wifi = create_label_item(cont, "WiFi", 1, POS_WIFI, 1);
-    label_wifi_status = create_label_item(cont, _lang("Click to start"), 2, POS_WIFI, 1);
+    label_wifi_status = create_value_item(cont, _lang("Click to start"), POS_WIFI);
     btn_bind = create_label_item(cont, _lang("Bind"), 1, POS_BIND, 1);
-    label_bind_status = create_label_item(cont, _lang("Click to start"), 2, POS_BIND, 1);
+    label_bind_status = create_value_item(cont, _lang("Click to start"), POS_BIND);
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
     create_label_item(cont, buf, 1, POS_BACK, 1);
 
-    cancel_label = lv_label_create(cont);
+    cancel_label = create_note_item(cont, _lang("* Press right button to cancel binding"), POS_MAX);
     lv_obj_add_flag(cancel_label, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(cancel_label, _lang("* Press right button to cancel binding"));
-    lv_obj_set_style_text_font(cancel_label, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_align(cancel_label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(cancel_label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(cancel_label, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(cancel_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(cancel_label, LV_GRID_ALIGN_START, 1, 3, LV_GRID_ALIGN_START, POS_MAX, 2);
 
     update_visibility();
 

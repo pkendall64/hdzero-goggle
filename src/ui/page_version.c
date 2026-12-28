@@ -111,14 +111,18 @@ typedef struct {
 static lv_coord_t col_dsc[] = {UI_VERSION_COLS};
 static lv_coord_t row_dsc[] = {UI_VERSION_ROWS};
 
-static lv_obj_t *btn_reset_all_settings = NULL;
+static lv_obj_t *label_reset_state = NULL;
 static lv_obj_t *bar_vtx = NULL;
 static lv_obj_t *btn_vtx = NULL;
+static lv_obj_t *label_vtx = NULL;
 static lv_obj_t *bar_goggle = NULL;
 static lv_obj_t *btn_goggle = NULL;
+static lv_obj_t *label_goggle = NULL;
 static lv_obj_t *bar_esp = NULL;
 static lv_obj_t *btn_esp = NULL;
 static lv_obj_t *label_esp = NULL;
+static char esp_version[32] = "";
+static bool esp_show_version = true;
 static lv_obj_t *msgbox_update_complete = NULL;
 static lv_obj_t *msgbox_settings_reset = NULL;
 static lv_obj_t *msgbox_release_notes = NULL;
@@ -137,7 +141,8 @@ static fw_select_t *fw_select_current = &fw_select_vtx;
 #define I2C_Read(s, a)     i2c_read(2, s, a)
 
 static bool reboot_flag = false;
-static lv_obj_t *cur_ver_label;
+static lv_obj_t *label_app_version;
+static lv_obj_t *label_chip_versions;
 static int reset_all_settings_confirm = CONFIRMATION_UNCONFIRMED;
 static atomic_bool autoscan_filesystem = ATOMIC_VAR_INIT(true);
 
@@ -283,20 +288,22 @@ static void flash_vtx() {
                        "/mnt/app/script/update_vtx.sh",
                        fw_select_vtx.zipped);
 
+    lv_obj_add_flag(bar_vtx, LV_OBJ_FLAG_HIDDEN);
+    version_update_title();
     if (ret == 1) {
         if (fs_compare_files("/tmp/HDZERO_TX.bin", "/tmp/HDZERO_TX_RB.bin")) {
             snprintf(buf, sizeof(buf), "%s", _lang("SUCCESS"));
-            row_set_message(btn_vtx, ROW_TONE_SUCCESS, buf);
+            row_set_message(label_vtx, ROW_TONE_SUCCESS, buf);
         } else {
             snprintf(buf, sizeof(buf), "%s", _lang("Verification failed, try it again"));
-            row_set_message(btn_vtx, ROW_TONE_WARN, buf);
+            row_set_message(label_vtx, ROW_TONE_WARN, buf);
         }
     } else if (ret == 2) {
         snprintf(buf, sizeof(buf), "%s.", _lang("No firmware found"));
-        row_set_message(btn_vtx, ROW_TONE_WARN, buf);
+        row_set_message(label_vtx, ROW_TONE_WARN, buf);
     } else {
         snprintf(buf, sizeof(buf), "%s...", _lang("Failed, check connection"));
-        row_set_message(btn_vtx, ROW_TONE_WARN, buf);
+        row_set_message(label_vtx, ROW_TONE_WARN, buf);
     }
     lv_timer_handler();
 
@@ -306,8 +313,6 @@ static void flash_vtx() {
     sleep(2);
     beep();
     sleep(2);
-
-    lv_obj_add_flag(bar_vtx, LV_OBJ_FLAG_HIDDEN);
 }
 
 // The update replaces /mnt/app, which this program runs from. Parts that were not used yet are only
@@ -357,6 +362,9 @@ static void flash_goggle() {
                        fw_select_goggle.zipped);
 
     lv_obj_add_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
+    if (ret != 1) {
+        version_update_title();
+    }
     if (ret == 1) {
         lv_obj_clear_flag(msgbox_update_complete, LV_OBJ_FLAG_HIDDEN);
         lv_timer_handler();
@@ -370,15 +378,14 @@ static void flash_goggle() {
         lv_timer_handler();
     } else if (ret == 2) {
         snprintf(buf, sizeof(buf), "%s.", _lang("No firmware found"));
-        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
+        row_set_message(label_goggle, ROW_TONE_WARN, buf);
     } else if (ret == 3) {
         snprintf(buf, sizeof(buf), "%s. %s.", _lang("Multiple versions been found"), _lang("Keep only one"));
-        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
+        row_set_message(label_goggle, ROW_TONE_WARN, buf);
     } else {
         snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
-        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
+        row_set_message(label_goggle, ROW_TONE_WARN, buf);
     }
-    lv_obj_add_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
 }
 
 int generate_current_version(sys_version_t *sys_ver) {
@@ -592,12 +599,12 @@ static void page_version_fw_scan_for_updates() {
 #endif
 
         if (has_online_goggle_update || has_online_vtx_update) {
-            snprintf(buf, sizeof(buf), "%s\n%s.",
+            snprintf(buf, sizeof(buf), "%s %s.",
                      _lang("To view release notes select any of the Update buttons"),
                      _lang("then press the Func button to display or hide the release notes"));
             lv_label_set_text(label_note, buf);
         } else if (fw_select_goggle.alt_title || fw_select_vtx.alt_title) {
-            snprintf(buf, sizeof(buf), "%s\n%s.",
+            snprintf(buf, sizeof(buf), "%s %s.",
                      _lang("Remove any update binary files from the root of SD Card in"),
                      _lang("order to install the latest online downloaded firmware files"));
             lv_label_set_text(label_note, buf);
@@ -871,7 +878,7 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    create_page_title(section, "Firmware");
+    label_app_version = create_page_aside(create_page_title(section, "Firmware"));
 
     lv_obj_t *cont = lv_obj_create(section);
     lv_obj_set_size(cont, UI_PAGE_VIEW_SIZE);
@@ -884,25 +891,28 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_style_grid_row_dsc_array(cont, row_dsc, 0);
 
     create_select_item(arr, cont);
-    cur_ver_label = create_label_item(cont, _lang("Current Version"), 1, ROW_CUR_VERSION, 3);
+    create_label_item(cont, _lang("Current Version"), 1, ROW_CUR_VERSION, 2);
+    label_chip_versions = create_value_item(cont, "", ROW_CUR_VERSION);
 
-    btn_reset_all_settings = create_label_item(cont, _lang("Reset all settings"), 1, ROW_RESET_ALL_SETTINGS, 2);
+    create_label_item(cont, _lang("Reset all settings"), 1, ROW_RESET_ALL_SETTINGS, 2);
+    label_reset_state = create_value_item(cont, "", ROW_RESET_ALL_SETTINGS);
 
     if (ROW_UPDATE_VTX > 0) {
         snprintf(buf, sizeof(buf), "%s VTX", _lang("Update"));
         btn_vtx = create_label_item(cont, buf, 1, ROW_UPDATE_VTX, 2);
-
+        label_vtx = create_value_item(cont, "", ROW_UPDATE_VTX);
         bar_vtx = create_progress_bar_item(cont, ROW_UPDATE_VTX);
     }
 
     snprintf(buf, sizeof(buf), "%s %s", _lang("Update"), _lang("Goggle"));
     btn_goggle = create_label_item(cont, buf, 1, ROW_UPDATE_GOGGLE, 2);
+    label_goggle = create_value_item(cont, "", ROW_UPDATE_GOGGLE);
     bar_goggle = create_progress_bar_item(cont, ROW_UPDATE_GOGGLE);
 
     if (ROW_UPDATE_ESP32 > 0) {
         snprintf(buf, sizeof(buf), "%s ESP32", _lang("Update"));
         btn_esp = create_label_item(cont, buf, 1, ROW_UPDATE_ESP32, 2);
-        label_esp = create_label_item(cont, "", 3, ROW_UPDATE_ESP32, 2);
+        label_esp = create_value_item(cont, "", ROW_UPDATE_ESP32);
         bar_esp = create_progress_bar_item(cont, ROW_UPDATE_ESP32);
     }
 
@@ -924,14 +934,7 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     msgbox_release_notes = create_msgbox_item(_lang("Release Notes"), _lang("Empty"));
     lv_obj_add_flag(msgbox_release_notes, LV_OBJ_FLAG_HIDDEN);
 
-    label_note = lv_label_create(cont);
-    lv_label_set_text(label_note, "");
-    lv_obj_set_style_text_font(label_note, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(label_note, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(label_note, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(label_note, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(label_note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(label_note, LV_GRID_ALIGN_START, 1, 4, LV_GRID_ALIGN_START, 6, 2);
+    label_note = create_note_item(cont, "", 6);
 
     page_version_fw_scan_for_updates();
     page_version_fw_select_create(_lang("Goggle"), &fw_select_goggle, flash_goggle);
@@ -1073,7 +1076,6 @@ uint8_t command_monitor(char *cmd) {
 }
 
 static void elrs_version_timer(struct _lv_timer_t *timer) {
-    char label[80];
     uint8_t version[32] = {0};
     uint16_t size = sizeof(version) - 1;
 
@@ -1082,24 +1084,29 @@ static void elrs_version_timer(struct _lv_timer_t *timer) {
         return;
     }
     lv_timer_del(timer);
-    snprintf(label, sizeof(label), "%s: %s", _lang("ver"), version);
-    lv_label_set_text(label_esp, label);
+    snprintf(esp_version, sizeof(esp_version), "%s", version);
+    if (esp_show_version) {
+        row_set_message(label_esp, ROW_TONE_NONE, esp_version);
+    }
 }
 
 static void reset_all_settings_reset_label_text() {
-    row_set_message(btn_reset_all_settings, ROW_TONE_NONE, _lang("Reset all settings"));
+    row_set_message(label_reset_state, ROW_TONE_NONE, "");
+}
+
+static void request_esp_version(void) {
+    esp_version[0] = 0;
+    msp_send_packet(MSP_GET_BP_VERSION, MSP_PACKET_COMMAND, 0, NULL);
+    lv_timer_t *timer = lv_timer_create(elrs_version_timer, 250, NULL);
+    lv_timer_set_repeat_count(timer, 20);
 }
 
 static void page_version_enter() {
     autoscan_filesystem = false;
-    version_update_title();
-
     if (ROW_UPDATE_ESP32 > 0) {
-        lv_label_set_text(label_esp, "");
-        msp_send_packet(MSP_GET_BP_VERSION, MSP_PACKET_COMMAND, 0, NULL);
-        lv_timer_t *timer = lv_timer_create(elrs_version_timer, 250, NULL);
-        lv_timer_set_repeat_count(timer, 20);
+        request_esp_version();
     }
+    version_update_title();
 }
 
 static void page_version_exit() {
@@ -1157,8 +1164,8 @@ static void page_version_on_click(uint8_t key, int sel) {
                 lv_obj_clear_flag(msgbox_settings_reset, LV_OBJ_FLAG_HIDDEN);
                 app_state_push(APP_STATE_USER_INPUT_DISABLED);
             } else {
-                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm or Scroll to cancel"));
-                row_set_message(btn_reset_all_settings, ROW_TONE_CONFIRM, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm"));
+                row_set_message(label_reset_state, ROW_TONE_CONFIRM, buf);
                 reset_all_settings_confirm = CONFIRMATION_CONFIRMED;
             }
         } else if (sel == ROW_UPDATE_VTX) {
@@ -1181,14 +1188,16 @@ static void page_version_on_click(uint8_t key, int sel) {
             esp_loader_error_t ret = flash_elrs();
             lv_obj_add_flag(bar_esp, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(label_esp, LV_OBJ_FLAG_HIDDEN);
+            version_update_title();
+            esp_show_version = false; // keep the result until the next input
             if (ret == ESP_LOADER_SUCCESS) {
                 snprintf(buf, sizeof(buf), "%s", _lang("SUCCESS"));
-                row_set_message(btn_esp, ROW_TONE_SUCCESS, buf);
+                row_set_message(label_esp, ROW_TONE_SUCCESS, buf);
             } else {
                 snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
-                row_set_message(btn_esp, ROW_TONE_WARN, buf);
+                row_set_message(label_esp, ROW_TONE_WARN, buf);
             }
-            page_version_enter();
+            request_esp_version();
         }
     }
 }
@@ -1226,13 +1235,17 @@ void bar_update(int sel, int value) {
 }
 
 void update_current_version() {
-    char buf[128];
     static bool bInit = true;
     if (bInit) {
-        sys_version_t sys_version;
+        sys_version_t sys_version = {0};
         generate_current_version(&sys_version);
-        snprintf(buf, sizeof(buf), "%s %s", _lang("Current Version"), sys_version.current);
-        lv_label_set_text(cur_ver_label, buf);
+        // "app: <version> rx0: ..."
+        char *chips = strstr(sys_version.current, " rx0:");
+        if (chips) {
+            *chips++ = 0;
+            lv_label_set_text(label_app_version, sys_version.current + strlen("app: "));
+            lv_label_set_text(label_chip_versions, chips);
+        }
         bInit = false;
     }
 }
@@ -1244,16 +1257,20 @@ void version_update_title() {
     if (ROW_UPDATE_VTX > 0) {
         snprintf(buf, sizeof(buf), "%s VTX", _lang("Update"));
         row_set_message(btn_vtx, ROW_TONE_NONE, buf);
+        row_set_message(label_vtx, ROW_TONE_NONE, "");
     }
 
     if (!reboot_flag) {
         snprintf(buf, sizeof(buf), "%s %s", _lang("Update"), _lang("Goggle"));
         row_set_message(btn_goggle, ROW_TONE_NONE, buf);
+        row_set_message(label_goggle, ROW_TONE_NONE, "");
     }
 
     if (ROW_UPDATE_ESP32 > 0) {
         snprintf(buf, sizeof(buf), "%s ESP32", _lang("Update"));
         row_set_message(btn_esp, ROW_TONE_NONE, buf);
+        esp_show_version = true;
+        row_set_message(label_esp, ROW_TONE_NONE, esp_version);
     }
 }
 

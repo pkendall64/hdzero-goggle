@@ -177,9 +177,7 @@ static lv_obj_t *page_source_create(lv_obj_t *parent, panel_arr_t *arr) {
     pp_source.p_arr.max = ROW_COUNT - 1 + g_setting.storage.selftest;
 
 #if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
-    label[5] = create_label_item(cont, _lang("Analog input requires Expansion Module"), 1, ROW_COUNT - 1 + g_setting.storage.selftest, 3);
-    lv_obj_set_style_text_font(label[5], UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_pad_top(label[5], UI_PAGE_TEXT_PAD, 0);
+    label[5] = create_note_item(cont, _lang("Analog input requires Expansion Module"), ROW_COUNT - 1 + g_setting.storage.selftest);
 #endif
     LOGI("pp_source.p_arr.max: %d", pp_source.p_arr.max);
     return page;

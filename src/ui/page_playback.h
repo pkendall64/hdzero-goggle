@@ -12,11 +12,6 @@ extern "C" {
 #define ITEMS_LAYOUT_COLS 3
 #define ITEMS_LAYOUT_CNT  (ITEMS_LAYOUT_ROWS * ITEMS_LAYOUT_COLS)
 
-#define ITEM_GAP_W 15
-#define ITEM_GAP_H 50
-#define PB_X_START 0
-#define PB_Y_START 0
-
 #define ITEM_STATE_INVISIBLE 0
 #define ITEM_STATE_HIGHLIGHT 1
 #define ITEM_STATE_NORMAL    2
@@ -38,12 +33,10 @@ typedef struct {
 } media_db_t;
 
 typedef struct {
+    lv_obj_t *_card;
     lv_obj_t *_img;
     lv_obj_t *_label;
-    lv_obj_t *_arrow;
     lv_obj_t *_star;
-    uint16_t x;
-    uint16_t y;
     uint8_t state; // 0: invisible; 1=highlighted; 2= normal
 } pb_ui_item_t;
 

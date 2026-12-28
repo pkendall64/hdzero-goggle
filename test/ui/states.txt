@@ -42,7 +42,7 @@ down 2
 click
 down
 click
-up
+up 3
 click
 shot storage-format-confirm
 up

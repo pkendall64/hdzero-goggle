@@ -19,7 +19,7 @@ source_info_t g_source_info;
 
 /////////////////////////////////////////////////////////////////////////////
 
-void create_page_title(lv_obj_t *parent, const char *name) {
+lv_obj_t *create_page_title(lv_obj_t *parent, const char *name) {
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, _lang(name));
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
@@ -27,6 +27,21 @@ void create_page_title(lv_obj_t *parent, const char *name) {
     lv_obj_set_style_text_font(label, UI_PAGE_TITLE_FONT, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_pad_left(label, UI_PAGE_TITLE_PAD, 0);
+    return label;
+}
+
+// A line of text at the right end of the title, for the state of the page
+lv_obj_t *create_page_aside(lv_obj_t *title) {
+    const lv_font_t *title_font = UI_PAGE_TITLE_FONT;
+    const lv_font_t *font = UI_PAGE_ASIDE_FONT;
+    const lv_coord_t baseline = title_font->line_height - title_font->base_line;
+
+    lv_obj_t *label = lv_label_create(title);
+    lv_label_set_text(label, "");
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DIM), 0);
+    lv_obj_align(label, LV_ALIGN_TOP_RIGHT, -UI_ROW_PAD, baseline - (font->line_height - font->base_line));
+    return label;
 }
 
 void create_select_item(panel_arr_t *arr, lv_obj_t *parent) {
@@ -123,7 +138,7 @@ void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text) {
     lv_obj_t *bar = row_bar_find(label);
     lv_color_t color = lv_color_hex(TEXT_COLOR_DEFAULT);
 
-    if (tone == ROW_TONE_CONFIRM) {
+    if (tone == ROW_TONE_CONFIRM || tone == ROW_TONE_PENDING) {
         color = style_confirm_color();
     } else if (tone == ROW_TONE_WARN) {
         color = lv_color_hex(UI_COLOR_ERROR);
@@ -134,7 +149,7 @@ void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text) {
     lv_label_set_text(label, text);
     lv_obj_set_style_text_color(label, color, 0);
     if (bar) {
-        if (tone == ROW_TONE_NONE) {
+        if (tone == ROW_TONE_NONE || tone == ROW_TONE_PENDING) {
             row_bar_reset_color(bar);
         } else {
             if (tone == ROW_TONE_CONFIRM) {
@@ -228,19 +243,29 @@ lv_obj_t *create_label_item(lv_obj_t *parent, const char *name, int col, int row
     return label;
 }
 
-lv_obj_t *create_info_item(lv_obj_t *parent, const char *name, int col, int row, int cols) {
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, name);
-    lv_obj_set_style_text_font(label, UI_PAGE_INFO_FONT, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(label, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(label, UI_PAGE_INFO_SIZE(cols));
-
-    lv_label_set_recolor(label, true);
-
-    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, col, cols,
+// The value or the state of a row, at its right end
+lv_obj_t *create_value_item(lv_obj_t *parent, const char *text, int row) {
+    lv_obj_t *label = create_label_item(parent, text, 2, row, 4);
+    lv_label_set_recolor(label, false);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_pad_right(label, UI_ROW_PAD, 0);
+    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_STRETCH, 2, 4,
                          LV_GRID_ALIGN_CENTER, row, 1);
+    return label;
+}
+
+// An explanation below the rows
+lv_obj_t *create_note_item(lv_obj_t *parent, const char *text, int row) {
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(label, UI_PAGE_NOTE_WIDTH);
+    lv_obj_set_style_text_font(label, UI_PAGE_NOTE_FONT, 0);
+    lv_obj_set_style_text_line_space(label, UI_PAGE_NOTE_LINE_SPACE, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DIM), 0);
+    lv_obj_set_style_pad_top(label, UI_PAGE_TEXT_PAD, 0);
+    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, 1, 5,
+                         LV_GRID_ALIGN_START, row, 1);
     return label;
 }
 
@@ -334,9 +359,10 @@ void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const ch
 lv_obj_t *create_progress_bar_item(lv_obj_t *parent, int row) {
     lv_obj_t *bar = lv_bar_create(parent);
     lv_obj_add_style(bar, &style_silder_main, LV_PART_MAIN);
-    lv_obj_add_style(bar, &style_slider_main_row, LV_PART_MAIN | STATE_ROW);
+    // a dark track, as the highlight color is hard to see on the light row
+    lv_obj_set_style_bg_color(bar, lv_color_hex(UI_COLOR_BAR_TEXT), LV_PART_MAIN | STATE_ROW);
+    lv_obj_set_style_pad_all(bar, UI_VERSION_PROGRESS_BAR_PAD, LV_PART_MAIN);
     lv_obj_add_style(bar, &style_silder_indicator, LV_PART_INDICATOR);
-    lv_obj_add_style(bar, &style_slider_indicator_row, LV_PART_INDICATOR | STATE_ROW);
     lv_obj_set_size(bar, UI_VERSION_PROGRESS_BAR_SIZE);
     lv_obj_set_grid_cell(bar, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, row, 1);
     lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN);

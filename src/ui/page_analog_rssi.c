@@ -68,7 +68,6 @@ static lv_obj_t *page_analog_rssi_create(lv_obj_t *parent, panel_arr_t *arr) {
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
     create_label_item(cont, buf, 1, ROW_BACK, 1);
 
-    lv_obj_t *note = lv_label_create(cont);
     snprintf(buf, sizeof(buf), "%s:\n    -%s\n    -%s\n%s:\n    -%s\n    -%s\n    -%s",
              _lang("Before calibrating RSSI min"),
              _lang("Remove the Goggle antenna"),
@@ -77,14 +76,7 @@ static lv_obj_t *page_analog_rssi_create(lv_obj_t *parent, panel_arr_t *arr) {
              _lang("Remove the Goggle antenna"),
              _lang("Turn on the analog VTX to R1 25mw"),
              _lang("Place the VTX 2 meters away from the Goggle"));
-    lv_label_set_text(note, buf);
-
-    lv_obj_set_style_text_font(note, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(note, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(note, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(note, LV_GRID_ALIGN_START, 1, 4, LV_GRID_ALIGN_START, 7, 2);
+    create_note_item(cont, buf, ROW_BACK + 1);
 
     return page;
 }

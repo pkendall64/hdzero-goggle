@@ -26,15 +26,23 @@ static lv_coord_t col_dsc[] = {UI_HT_COLS};
 static lv_coord_t row_dsc[] = {UI_HT_ROWS};
 
 static lv_obj_t *label_cali;
+static lv_obj_t *label_cali_state;
 static lv_obj_t *label_center;
+static lv_obj_t *label_center_state;
 static slider_group_t slider_group;
 static lv_timer_t *timer;
-static lv_obj_t *pan;
-static lv_obj_t *tilt;
-static lv_obj_t *roll;
+
+typedef struct {
+    lv_obj_t *track;
+    lv_obj_t *marker;
+    lv_obj_t *value;
+} axis_t;
+
+static axis_t axes[3]; // pan, tilt and roll, as in ht_get_channels()
 
 static btn_group_t alarm_state;
 static lv_obj_t *label_alarm_angle;
+static lv_obj_t *label_alarm_angle_state;
 static uint8_t set_alarm_wait_for_timer = 0;
 static lv_timer_t *set_alarm_angle_timer = NULL;
 
@@ -120,7 +128,7 @@ static void update_visibility(uint8_t page) {
 }
 
 static void page_headtracker_set_alarm_reset() {
-    lv_label_set_text(label_alarm_angle, _lang("Set Alarm Angle"));
+    row_set_message(label_alarm_angle_state, ROW_TONE_NONE, "");
     if (set_alarm_angle_timer != NULL) {
         lv_timer_del(set_alarm_angle_timer);
         set_alarm_angle_timer = NULL;
@@ -130,6 +138,52 @@ static void page_headtracker_set_alarm_reset() {
 static void page_headtracker_set_alarm_angle_timer_cb(struct _lv_timer_t *timer) {
     page_headtracker_set_alarm_reset();
     // code to execute when the timer elapses and the angle has to be set?
+}
+
+static void reset_states(void) {
+    row_set_message(label_cali_state, ROW_TONE_NONE, "");
+    row_set_message(label_center_state, ROW_TONE_NONE, "");
+}
+
+static void create_axis(axis_t *axis, lv_obj_t *parent, const char *name, int row) {
+    create_label_item(parent, name, 1, row, 1);
+
+    axis->track = lv_obj_create(parent);
+    lv_obj_remove_style_all(axis->track);
+    lv_obj_add_flag(axis->track, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_clear_flag(axis->track, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_style(axis->track, &style_silder_main, 0);
+    lv_obj_set_size(axis->track, UI_HT_AXIS_LENGTH, UI_SLIDER_HEIGHT);
+    lv_obj_set_grid_cell(axis->track, LV_GRID_ALIGN_START, 2, 3, LV_GRID_ALIGN_CENTER, row, 1);
+
+    axis->marker = lv_obj_create(axis->track);
+    lv_obj_remove_style_all(axis->marker);
+    lv_obj_add_style(axis->marker, &style_highlight_bg, 0);
+    lv_obj_set_size(axis->marker, UI_HT_MARKER_SIZE);
+    lv_obj_set_style_radius(axis->marker, LV_RADIUS_CIRCLE, 0);
+    lv_obj_center(axis->marker);
+
+    axis->value = create_value_item(parent, "", row);
+}
+
+static void update_axis(axis_t *axis, int16_t channel) {
+    if (!g_setting.ht.enable || channel < 1000 || channel > 2000) {
+        // not tracking
+        lv_obj_add_flag(axis->marker, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(axis->value, "");
+        return;
+    }
+
+    lv_obj_align(axis->marker, LV_ALIGN_CENTER, (channel - 1500) * UI_HT_AXIS_LENGTH / 1000, 0);
+    lv_obj_clear_flag(axis->marker, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text_fmt(axis->value, "%d", (channel - 1500) * g_setting.ht.max_angle / 1000);
+}
+
+static void update_axes(void) {
+    const int16_t *channels = ht_get_channels();
+    for (int i = 0; i < 3; i++) {
+        update_axis(&axes[i], channels[i]);
+    }
 }
 
 static lv_obj_t *page_headtracker_create(lv_obj_t *parent, panel_arr_t *arr) {
@@ -162,7 +216,8 @@ static lv_obj_t *page_headtracker_create(lv_obj_t *parent, panel_arr_t *arr) {
     // page 2 items
     create_btn_group_item(&alarm_state, cont, 3, _lang("Alarm"), _lang("Off"), _lang("Video"), _lang("Arm"), "", 1);
 
-    label_alarm_angle = create_label_item(cont, _lang("Set Alarm Angle"), 1, 2, 1);
+    label_alarm_angle = create_label_item(cont, _lang("Set Alarm Angle"), 1, 2, 2);
+    label_alarm_angle_state = create_value_item(cont, "", 2);
     lv_obj_clear_flag(label_alarm_angle, LV_OBJ_FLAG_SCROLLABLE);
 
     // preload page 2 items
@@ -172,9 +227,11 @@ static lv_obj_t *page_headtracker_create(lv_obj_t *parent, panel_arr_t *arr) {
     // page 1 items
     create_btn_group_item(&btn_group, cont, 2, _lang("Tracking"), _lang("On"), _lang("Off"), "", "", 1);
 
-    label_cali = create_label_item(cont, _lang("Calibrate"), 1, 2, 1);
+    label_cali = create_label_item(cont, _lang("Calibrate"), 1, 2, 2);
+    label_cali_state = create_value_item(cont, "", 2);
 
-    label_center = create_label_item(cont, _lang("Set Center"), 1, 3, 1);
+    label_center = create_label_item(cont, _lang("Set Center"), 1, 3, 2);
+    label_center_state = create_value_item(cont, "", 3);
 
     create_slider_item(&slider_group, cont, _lang("Max Angle"), 360, g_setting.ht.max_angle, 4);
     lv_slider_set_range(slider_group.slider, 0, 360);
@@ -186,56 +243,10 @@ static lv_obj_t *page_headtracker_create(lv_obj_t *parent, panel_arr_t *arr) {
     btn_group_set_sel(&alarm_state, g_setting.ht.alarm_state);
     btn_group_set_sel(&page_select, 0);
 
-    create_label_item(cont, _lang("Pan"), 1, 7, 1);
-    pan = lv_bar_create(cont);
-    lv_bar_set_range(pan, 1000, 2000);
-    lv_obj_set_size(pan, UI_HT_CALIBRATION_SIZE);
-    lv_obj_center(pan);
-    lv_bar_set_value(pan, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(pan, lv_color_make(0xff, 0xff, 0xff), LV_PART_MAIN);
-    lv_obj_set_style_radius(pan, 0, LV_PART_MAIN);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_bg_color(pan, lv_color_make(0, 0x80, 0), LV_PART_INDICATOR);
-#else
-    lv_obj_set_style_bg_color(pan, lv_color_make(0, 0xff, 0), LV_PART_INDICATOR);
-#endif
-    lv_obj_set_style_radius(pan, 0, LV_PART_INDICATOR);
-    lv_obj_set_grid_cell(pan, LV_GRID_ALIGN_START, 2, 1,
-                         LV_GRID_ALIGN_CENTER, 7, 1);
-
-    create_label_item(cont, _lang("Tilt"), 1, 8, 1);
-    tilt = lv_bar_create(cont);
-    lv_bar_set_range(tilt, 1000, 2000);
-    lv_obj_set_size(tilt, UI_HT_CALIBRATION_SIZE);
-    lv_obj_center(tilt);
-    lv_bar_set_value(tilt, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(tilt, lv_color_make(0xff, 0xff, 0xff), LV_PART_MAIN);
-    lv_obj_set_style_radius(tilt, 0, LV_PART_MAIN);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_bg_color(tilt, lv_color_make(0, 0x80, 0), LV_PART_INDICATOR);
-#else
-    lv_obj_set_style_bg_color(tilt, lv_color_make(0, 0xff, 0), LV_PART_INDICATOR);
-#endif
-    lv_obj_set_style_radius(tilt, 0, LV_PART_INDICATOR);
-    lv_obj_set_grid_cell(tilt, LV_GRID_ALIGN_START, 2, 1,
-                         LV_GRID_ALIGN_CENTER, 8, 1);
-
-    create_label_item(cont, _lang("Roll"), 1, 9, 1);
-    roll = lv_bar_create(cont);
-    lv_bar_set_range(roll, 1000, 2000);
-    lv_obj_set_size(roll, UI_HT_CALIBRATION_SIZE);
-    lv_obj_center(roll);
-    lv_bar_set_value(roll, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(roll, lv_color_make(0xff, 0xff, 0xff), LV_PART_MAIN);
-    lv_obj_set_style_radius(roll, 0, LV_PART_MAIN);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_bg_color(roll, lv_color_make(0, 0x80, 0), LV_PART_INDICATOR);
-#else
-    lv_obj_set_style_bg_color(roll, lv_color_make(0x00, 0xff, 0x00), LV_PART_INDICATOR);
-#endif
-    lv_obj_set_style_radius(roll, 0, LV_PART_INDICATOR);
-    lv_obj_set_grid_cell(roll, LV_GRID_ALIGN_START, 2, 1,
-                         LV_GRID_ALIGN_CENTER, 9, 1);
+    create_axis(&axes[0], cont, _lang("Pan"), 7);
+    create_axis(&axes[1], cont, _lang("Tilt"), 8);
+    create_axis(&axes[2], cont, _lang("Roll"), 9);
+    update_axes();
 
     curr_page = PAGE1;
     update_visibility(curr_page);
@@ -293,6 +304,7 @@ static void page_headtracker_on_roller(uint8_t key) {
     }
 
     if (angle_slider_selected == false) {
+        reset_states();
         return;
     }
 
@@ -317,13 +329,14 @@ static void page_headtracker_on_click_page1(uint8_t key, int sel) {
         update_visibility(curr_page);
     } else if (sel == 2) {
         snprintf(buf, sizeof(buf), "%s...", _lang("Calibrating"));
-        lv_label_set_text(label_cali, buf);
+        row_set_message(label_cali_state, ROW_TONE_NONE, buf);
         lv_timer_handler();
         ht_calibrate();
-        lv_label_set_text(label_cali, _lang("Re-calibrate"));
+        row_set_message(label_cali_state, ROW_TONE_SUCCESS, _lang("Done"));
         lv_timer_handler();
     } else if (sel == 3) {
         ht_set_center_position();
+        row_set_message(label_center_state, ROW_TONE_SUCCESS, _lang("Done"));
     } else if (sel == 4) {
         if (angle_slider_selected) {
             page_headtracker_exit_slider();
@@ -343,7 +356,7 @@ static void page_headtracker_on_click_page2(uint8_t key, int sel) {
         ini_putl("ht", "alarm_state", g_setting.ht.alarm_state, SETTING_INI);
     } else if (sel == 2) {
         snprintf(buf, sizeof(buf), "%s...", _lang("Updating Angle"));
-        lv_label_set_text(label_alarm_angle, buf);
+        row_set_message(label_alarm_angle_state, ROW_TONE_NONE, buf);
         set_alarm_angle_timer = lv_timer_create(page_headtracker_set_alarm_angle_timer_cb, 1000, NULL);
         lv_timer_set_repeat_count(set_alarm_angle_timer, 1);
         ht_set_alarm_angle();
@@ -360,6 +373,7 @@ static void page_headtracker_on_click(uint8_t key, int sel) {
             curr_page = PAGE2;
         }
         update_visibility(curr_page);
+        reset_states();
     }
     switch (curr_page) {
     case PAGE1:
@@ -374,10 +388,7 @@ static void page_headtracker_on_click(uint8_t key, int sel) {
 }
 
 static void page_headtracker_timer(struct _lv_timer_t *timer) {
-    int16_t *channels = ht_get_channels();
-    lv_bar_set_value(pan, channels[0], LV_ANIM_OFF);
-    lv_bar_set_value(tilt, channels[1], LV_ANIM_OFF);
-    lv_bar_set_value(roll, channels[2], LV_ANIM_OFF);
+    update_axes();
 }
 
 static void page_headtracker_enter() {
@@ -396,6 +407,7 @@ static void page_headtracker_exit() {
     lv_timer_del(timer);
     LOGD("page_headtracker_exit 3");
     page_headtracker_set_alarm_reset();
+    reset_states();
     LOGD("page_headtracker_exit 4");
 }
 

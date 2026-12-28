@@ -78,21 +78,13 @@ static lv_obj_t *page_osd_create(lv_obj_t *parent, panel_arr_t *arr) {
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
     create_label_item(cont, buf, 1, ROW_BACK, 1);
 
-    lv_obj_t *label_user_hint = lv_label_create(cont);
-    snprintf(buf, sizeof(buf), "%s\n%s.\n%s,\n%s.\n%s.",
+    snprintf(buf, sizeof(buf), "%s %s.\n%s. %s.\n%s.",
              _lang("Note: The positioning preview will display all OSD elements. Some elements might"),
              _lang("not show during normal operation, depending on input source and conditions"),
              _lang("OSD Element positioning is based on a 1280x720 canvas"),
              _lang("Positions can be set for 4x3 and 16x9 modes separately"),
              _lang("the Show Element toggle is shared between both modes"));
-    lv_label_set_text(label_user_hint, buf);
-    lv_obj_set_style_text_font(label_user_hint, UI_PAGE_LABEL_FONT, 0);
-    lv_obj_set_style_text_align(label_user_hint, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(label_user_hint, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_pad_top(label_user_hint, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(label_user_hint, LV_LABEL_LONG_WRAP);
-    lv_obj_set_grid_cell(label_user_hint, LV_GRID_ALIGN_START, 1, 4,
-                         LV_GRID_ALIGN_START, ROW_USER_HINT, 2);
+    create_note_item(cont, buf, ROW_USER_HINT);
 
     // set ui values from settings
     btn_group_set_sel(&btn_group_highlight, g_setting.osd.highlight);
