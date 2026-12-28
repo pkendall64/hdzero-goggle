@@ -19,10 +19,11 @@
 #include "util/math.h"
 
 enum {
-    ROW_OSD_ORBIT = 0,
+    ROW_ADJUST_OSD_ELEMENTS = 0,
+    ROW_HIGHLIGHT_COLOR,
+    ROW_OSD_ORBIT,
     ROW_OSD_MODE,
     ROW_OSD_STARTUP_VISIBILITY,
-    ROW_ADJUST_OSD_ELEMENTS,
     ROW_BACK,
 
     ROW_COUNT,
@@ -32,6 +33,7 @@ enum {
 static lv_coord_t col_dsc[] = {UI_OSD_COLS};
 static lv_coord_t row_dsc[] = {UI_OSD_ROWS};
 
+static btn_group_t btn_group_highlight;
 static btn_group_t btn_group_osd_orbit;
 static btn_group_t btn_group_osd_mode;
 static btn_group_t btn_group_osd_startup_visibility;
@@ -63,6 +65,11 @@ static lv_obj_t *page_osd_create(lv_obj_t *parent, panel_arr_t *arr) {
 
     // create menu entries
     create_label_item(cont, _lang("Adjust OSD Elements"), 1, ROW_ADJUST_OSD_ELEMENTS, 1);
+    create_btn_group_item(&btn_group_highlight, cont, SETTING_HIGHLIGHT_COUNT, _lang("Highlight Color"),
+                          _lang("Blue"), _lang("Green"), _lang("Red"), _lang("Amber"), ROW_HIGHLIGHT_COLOR);
+    for (int i = 0; i < SETTING_HIGHLIGHT_COUNT; i++) {
+        btn_group_set_dot(&btn_group_highlight, i, style_highlight_choice(i));
+    }
     snprintf(buf, sizeof(buf), "OSD %s", _lang("Orbit"));
     create_btn_group_item(&btn_group_osd_orbit, cont, 3, buf, _lang("Off"), _lang("Min"), _lang("Max"), "", ROW_OSD_ORBIT);
     snprintf(buf, sizeof(buf), "OSD %s", _lang("Mode"));
@@ -88,6 +95,7 @@ static lv_obj_t *page_osd_create(lv_obj_t *parent, panel_arr_t *arr) {
                          LV_GRID_ALIGN_START, ROW_USER_HINT, 2);
 
     // set ui values from settings
+    btn_group_set_sel(&btn_group_highlight, g_setting.osd.highlight);
     btn_group_set_sel(&btn_group_osd_orbit, g_setting.osd.orbit);
     btn_group_set_sel(&btn_group_osd_mode, g_setting.osd.embedded_mode);
     btn_group_set_sel(&btn_group_osd_startup_visibility, g_setting.osd.startup_visibility);
@@ -125,6 +133,13 @@ static void on_click(uint8_t key, int sel) {
 
     case ROW_ADJUST_OSD_ELEMENTS:
         open_element_pos_preview();
+        break;
+
+    case ROW_HIGHLIGHT_COLOR:
+        btn_group_toggle_sel(&btn_group_highlight);
+        g_setting.osd.highlight = btn_group_get_sel(&btn_group_highlight);
+        ini_putl("osd", "highlight", g_setting.osd.highlight, SETTING_INI);
+        style_set_highlight(g_setting.osd.highlight);
         break;
 
     case ROW_OSD_STARTUP_VISIBILITY:

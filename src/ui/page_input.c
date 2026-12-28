@@ -231,38 +231,33 @@ static lv_obj_t *page_input_create(lv_obj_t *parent, panel_arr_t *arr) {
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Roller"));
     create_label_item(content, buf, 1, ROLLER, 1);
-    pageItems[ROLLER] = create_dropdown_item(content, rollerOptionsStr, 2, ROLLER, UI_INPUT_DROPDOWN_WIDTH, row_dsc[ROLLER], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[ROLLER] = create_dropdown_item(content, rollerOptionsStr, 2, ROLLER, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[ROLLER], rollerIndexFromId(g_setting.inputs.roller));
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Left short"));
     create_label_item(content, buf, 1, LEFT_SHORT, 1);
-    pageItems[LEFT_SHORT] = create_dropdown_item(content, btnOptionsStr, 2, LEFT_SHORT, UI_INPUT_DROPDOWN_WIDTH, row_dsc[LEFT_SHORT], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[LEFT_SHORT] = create_dropdown_item(content, btnOptionsStr, 2, LEFT_SHORT, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[LEFT_SHORT], btnIndexFromId(g_setting.inputs.left_click));
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Left long"));
     create_label_item(content, buf, 1, LEFT_LONG, 1);
-    pageItems[LEFT_LONG] = create_dropdown_item(content, btnOptionsStr, 2, LEFT_LONG, UI_INPUT_DROPDOWN_WIDTH, row_dsc[LEFT_LONG], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[LEFT_LONG] = create_dropdown_item(content, btnOptionsStr, 2, LEFT_LONG, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[LEFT_LONG], btnIndexFromId(g_setting.inputs.left_press));
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Right short"));
     create_label_item(content, buf, 1, RIGHT_SHORT, 1);
-    pageItems[RIGHT_SHORT] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_SHORT, UI_INPUT_DROPDOWN_WIDTH, row_dsc[RIGHT_SHORT], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[RIGHT_SHORT] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_SHORT, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[RIGHT_SHORT], btnIndexFromId(g_setting.inputs.right_click));
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Right long"));
     create_label_item(content, buf, 1, RIGHT_LONG, 1);
-    pageItems[RIGHT_LONG] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_LONG, UI_INPUT_DROPDOWN_WIDTH, row_dsc[RIGHT_LONG], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[RIGHT_LONG] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_LONG, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[RIGHT_LONG], btnIndexFromId(g_setting.inputs.right_press));
 
     snprintf(buf, sizeof(buf), "%s:", _lang("Right double"));
     create_label_item(content, buf, 1, RIGHT_DOUBLE, 1);
-    pageItems[RIGHT_DOUBLE] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_DOUBLE, UI_INPUT_DROPDOWN_WIDTH, row_dsc[RIGHT_DOUBLE], 2, 10, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    pageItems[RIGHT_DOUBLE] = create_dropdown_item(content, btnOptionsStr, 2, RIGHT_DOUBLE, UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     lv_dropdown_set_selected(pageItems[RIGHT_DOUBLE], btnIndexFromId(g_setting.inputs.right_double_click));
-#ifdef HDZBOXPRO
-    for (int i = 0; i < BACK_BTN; i++) {
-        lv_obj_set_style_border_color(pageItems[i], lv_color_hex(0x606060), 0);
-    }
-#endif
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
     pageItems[BACK_BTN] = create_label_item(content, buf, 1, BACK_BTN, 1);
 
@@ -289,9 +284,6 @@ static void page_input_enter() {
     pp_input.p_arr.cur = currentHighlight;
     reset_dropdown_styles();
     lv_obj_add_style(pageItems[currentHighlight], &style_dropdown, LV_PART_MAIN);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_border_color(pageItems[0], lv_palette_main(LV_PALETTE_RED), 0);
-#endif
 }
 
 /**
@@ -303,12 +295,6 @@ static void page_input_exit() {
     }
 
     reset_dropdown_styles();
-
-#ifdef HDZBOXPRO
-    for (int i = 0; i < ROW_COUNT; i++) {
-        lv_obj_set_style_border_color(pageItems[i], lv_color_hex(0x606060), 0);
-    }
-#endif
 }
 
 /**
@@ -337,15 +323,6 @@ static void page_input_on_roller(uint8_t key) {
             lv_obj_add_style(pageItems[currentHighlight], &style_dropdown, LV_PART_MAIN);
         }
     }
-#ifdef HDZBOXPRO
-    for (int i = 0; i < ROW_COUNT; i++) {
-        if (i == currentHighlight) {
-            lv_obj_set_style_border_color(pageItems[i], lv_palette_main(LV_PALETTE_RED), 0);
-        } else {
-            lv_obj_set_style_border_color(pageItems[i], lv_color_hex(0x606060), 0);
-        }
-    }
-#endif
 }
 
 /**
@@ -365,13 +342,6 @@ static void page_input_on_click(uint8_t key, int sel) {
         lv_obj_t *const currentItem = pageItems[selectedRow];
 
         lv_dropdown_open(currentItem);
-        lv_obj_t *const list = lv_dropdown_get_list(currentItem);
-        lv_obj_add_style(list, &style_dropdown, LV_PART_MAIN);
-        lv_obj_set_style_text_color(list, lv_color_make(0, 0, 0), LV_PART_SELECTED | LV_STATE_CHECKED);
-#ifdef HDZBOXPRO
-        lv_obj_set_style_bg_color(list, lv_color_hex(TEXT_COLOR_DEFAULT), LV_PART_SELECTED | LV_STATE_CHECKED);
-        lv_obj_set_style_bg_color(list, lv_color_hex(0x000000), LV_PART_SCROLLBAR);
-#endif
         previousSelection = lv_dropdown_get_selected(currentItem);
         app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
     }

@@ -91,6 +91,7 @@ const setting_t g_setting_defaults = {
     },
     .osd = {
         .orbit = 2,
+        .highlight = SETTING_HIGHLIGHT_BLUE,
         .embedded_mode = EMBEDDED_4x3,
         .startup_visibility = SETTING_OSD_SHOW_AT_STARTUP_SHOW,
         .is_visible = true,
@@ -384,6 +385,10 @@ void settings_load(void) {
     g_setting.osd.orbit = ini_getl("osd", "orbit", g_setting_defaults.osd.orbit, SETTING_INI);
     g_setting.osd.embedded_mode = ini_getl("osd", "embedded_mode", g_setting_defaults.osd.embedded_mode, SETTING_INI);
     g_setting.osd.startup_visibility = ini_getl("osd", "startup_visibility", g_setting_defaults.osd.startup_visibility, SETTING_INI);
+    g_setting.osd.highlight = ini_getl("osd", "highlight", g_setting_defaults.osd.highlight, SETTING_INI);
+    if (g_setting.osd.highlight >= SETTING_HIGHLIGHT_COUNT) {
+        g_setting.osd.highlight = g_setting_defaults.osd.highlight;
+    }
 
     switch (g_setting.osd.startup_visibility) {
     default:

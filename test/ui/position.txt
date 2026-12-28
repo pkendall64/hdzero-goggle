@@ -1,8 +1,16 @@
-# OSD element position editor
+# OSD page, highlight color and the OSD element position editor
 up 3
 click
-up 3
-shot osd-row4
+up
+shot osd-highlight-blue
+click
+shot osd-highlight-green
+click
+shot osd-highlight-red
+click
+shot osd-highlight-amber
+click
+down
 click
 wait 1500
 shot editor

@@ -186,9 +186,16 @@ static lv_obj_t *page_source_create(lv_obj_t *parent, panel_arr_t *arr) {
     return page;
 }
 
-char *state2string(uint8_t status) {
-    static char buf[64]; // UTF-8 translations need more than 32 bytes with the recolor markup
-    snprintf(buf, sizeof(buf), "#%s %s#", status ? "00FF00" : "C0C0C0", status ? _lang("Signal detected") : _lang("No signal"));
+static char *state2string(lv_obj_t *row_label, uint8_t status) {
+    static char buf[64];
+    const char *text = status ? _lang("Signal detected") : _lang("No signal");
+
+    if (lv_obj_has_state(row_label, STATE_ROW)) {
+        // the bar is too light for these colors
+        snprintf(buf, sizeof(buf), "%s", text);
+    } else {
+        snprintf(buf, sizeof(buf), "#%06X %s#", status ? UI_COLOR_SUCCESS : TEXT_COLOR_DIM, text);
+    }
     return buf;
 }
 
@@ -218,7 +225,7 @@ void source_status_timer() {
     lv_label_set_text(label[0], buf);
 
 #if defined(HDZGOGGLE)
-    snprintf(buf, sizeof(buf), "%s: %s", _lang("Analog"), state2string(g_source_info.av_bay_status));
+    snprintf(buf, sizeof(buf), "%s: %s", _lang("Analog"), state2string(label[1], g_source_info.av_bay_status));
 #elif defined(HDZBOXPRO)
     snprintf(buf, sizeof(buf), "%s: %s", _lang("Analog"), channel2str(0, 0, g_setting.source.analog_channel));
 #elif defined(HDZGOGGLE2)
@@ -230,10 +237,10 @@ void source_status_timer() {
 #endif
     lv_label_set_text(label[1], buf);
 
-    snprintf(buf, sizeof(buf), "HDMI %s: %s", _lang("In"), state2string(g_source_info.hdmi_in_status));
+    snprintf(buf, sizeof(buf), "HDMI %s: %s", _lang("In"), state2string(label[2], g_source_info.hdmi_in_status));
     lv_label_set_text(label[2], buf);
 
-    snprintf(buf, sizeof(buf), "AV %s: %s", _lang("In"), state2string(g_source_info.av_in_status));
+    snprintf(buf, sizeof(buf), "AV %s: %s", _lang("In"), state2string(label[3], g_source_info.av_in_status));
     lv_label_set_text(label[3], buf);
 
     if (g_setting.storage.selftest && label[3]) {

@@ -106,8 +106,8 @@ static void on_update(uint32_t delta_ms) {
 }
 
 static void on_roller(uint8_t key) {
-    lv_label_set_text(calibrate_rssi_min_obj, _lang("Calibrate RSSI Min"));
-    lv_label_set_text(calibrate_rssi_max_obj, _lang("Calibrate RSSI Max"));
+    row_set_message(calibrate_rssi_min_obj, ROW_TONE_NONE, _lang("Calibrate RSSI Min"));
+    row_set_message(calibrate_rssi_max_obj, ROW_TONE_NONE, _lang("Calibrate RSSI Max"));
 }
 
 static void on_click(uint8_t key, int sel) {
@@ -126,8 +126,8 @@ static void on_click(uint8_t key, int sel) {
         ini_putl("analog_rssi", "calib_min", (uint16_t)volt_mv, SETTING_INI);
         g_setting.analog_rssi.calib_min = ini_getl("analog_rssi", "calib_min", g_setting_defaults.analog_rssi.calib_max, SETTING_INI);
 
-        snprintf(buf, sizeof(buf), "%s #FFFF00 %s#", _lang("Calibrate RSSI Min"), _lang("Complete"));
-        lv_label_set_text(calibrate_rssi_min_obj, buf);
+        snprintf(buf, sizeof(buf), "%s: %s", _lang("Calibrate RSSI Min"), _lang("Complete"));
+        row_set_message(calibrate_rssi_min_obj, ROW_TONE_SUCCESS, buf);
 
         LOGI("result: calib_min=%dmv", g_setting.analog_rssi.calib_min);
         break;
@@ -143,8 +143,8 @@ static void on_click(uint8_t key, int sel) {
         ini_putl("analog_rssi", "calib_max", (uint16_t)volt_mv, SETTING_INI);
         g_setting.analog_rssi.calib_max = ini_getl("analog_rssi", "calib_max", g_setting_defaults.analog_rssi.calib_max, SETTING_INI);
 
-        snprintf(buf, sizeof(buf), "%s #FFFF00 %s#", _lang("Calibrate RSSI Max"), _lang("Complete"));
-        lv_label_set_text(calibrate_rssi_max_obj, buf);
+        snprintf(buf, sizeof(buf), "%s: %s", _lang("Calibrate RSSI Max"), _lang("Complete"));
+        row_set_message(calibrate_rssi_max_obj, ROW_TONE_SUCCESS, buf);
 
         LOGI("result: calib_max=%dmv", g_setting.analog_rssi.calib_max);
         break;

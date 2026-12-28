@@ -251,7 +251,7 @@ static void power_calibration_offset_dec(void) {
 }
 
 static void page_power_exit_slider() {
-    lv_obj_add_style(selected_slider_group->slider, &style_silder_main, LV_PART_MAIN);
+    slider_set_editing(selected_slider_group, false);
     app_state_push(APP_STATE_SUBMENU);
     selected_slider_group = NULL;
 }
@@ -307,19 +307,19 @@ static void page_power_on_click(uint8_t key, int sel) {
         if (g_setting.power.cell_count_mode == SETTING_POWER_CELL_COUNT_MODE_AUTO)
             break;
         app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
-        lv_obj_add_style(slider_group_cell_count.slider, &style_silder_select, LV_PART_MAIN);
+        slider_set_editing(&slider_group_cell_count, true);
         selected_slider_group = &slider_group_cell_count;
         break;
 
     case ROW_WARNING_CELL_VOLTAGE:
         app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
-        lv_obj_add_style(slider_group_cell_voltage.slider, &style_silder_select, LV_PART_MAIN);
+        slider_set_editing(&slider_group_cell_voltage, true);
         selected_slider_group = &slider_group_cell_voltage;
         break;
 
     case ROW_CALIBRATION_OFFSET:
         app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
-        lv_obj_add_style(slider_group_calibration_offset.slider, &style_silder_select, LV_PART_MAIN);
+        slider_set_editing(&slider_group_calibration_offset, true);
         selected_slider_group = &slider_group_calibration_offset;
         break;
 

@@ -81,7 +81,10 @@ extern "C" {
 #define MAX_PANELS 10
 
 #define FLAG_SELECTABLE LV_OBJ_FLAG_USER_1
+#define FLAG_ROW_BAR    LV_OBJ_FLAG_USER_2
 #define STATE_DISABLED  LV_STATE_USER_1
+#define STATE_ROW       LV_STATE_USER_2 // in the selected row
+#define STATE_EDIT      LV_STATE_USER_3 // being adjusted with the dial
 #define COLOR_DISABLED  (lv_color_darken(lv_color_white(), 127))
 
 typedef enum {
@@ -99,14 +102,19 @@ typedef struct _source_info {
 } source_info_t;
 
 typedef struct {
-    lv_obj_t *container;
-    lv_obj_t *arrow;
     lv_obj_t *btn;
     lv_obj_t *label;
-} btn_with_arr_t;
+} option_btn_t;
+
+typedef enum {
+    ROW_TONE_NONE = 0,
+    ROW_TONE_CONFIRM, // waiting for another click
+    ROW_TONE_WARN,    // failed, or must not be interrupted
+    ROW_TONE_SUCCESS
+} row_tone_t;
 
 typedef struct {
-    btn_with_arr_t btn_a[6];
+    option_btn_t btn_a[6];
     int valid;
     int current;
     lv_obj_t *label;
@@ -153,7 +161,7 @@ void update_slider_item_with_value(slider_group_t *slider_group, int value);
 
 void create_btn_item(lv_obj_t *parent, const char *name, int col, int row);
 
-lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, int row, int width, int height, int col_span, int pad_top, lv_grid_align_t column_align, const lv_font_t *font);
+lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, int row, int width, int height, int col_span, lv_grid_align_t column_align, const lv_font_t *font);
 
 lv_obj_t *create_label_item_compact(lv_obj_t *parent, const char *name, int col, int row, int cols, int height, lv_text_align_t text_align, lv_grid_align_t col_align, const lv_font_t *font);
 
@@ -164,19 +172,23 @@ lv_obj_t *create_label_item(lv_obj_t *parent, const char *name, int col, int row
 lv_obj_t *create_info_item(lv_obj_t *parent, const char *name, int col, int row, int cols);
 
 void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1,
-                                   const char *name2, const char *name3, int row, int height, int arrow_scale_percent, const lv_font_t *font);
+                                   const char *name2, const char *name3, int row, int height, const lv_font_t *font);
 void create_btn_group_item(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1,
                            const char *name2, const char *name3, int row);
 
 void create_btn_group_item2(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1,
                             const char *name2, const char *name3, const char *name4, const char *name5, int row);
 
+void btn_group_set_dot(btn_group_t *btn_group, int index, lv_color_t color);
 void btn_group_set_sel(btn_group_t *btn_group, int sel);
 int btn_group_get_sel(btn_group_t *btn_group);
 void btn_group_toggle_sel(btn_group_t *btn_group);
 
 void create_select_item(panel_arr_t *arr, lv_obj_t *parent);
 void set_select_item(const panel_arr_t *arr, int row);
+void row_bar_show(lv_obj_t *bar, bool visible);
+void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text);
+void slider_set_editing(slider_group_t *slider_group, bool editing);
 
 void slider_show(slider_group_t *slider_group, bool visible);
 void slider_enable(slider_group_t *slider_group, bool enable);

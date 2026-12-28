@@ -68,7 +68,7 @@ int statusbar_init(void) {
     lv_obj_set_layout(cont, LV_LAYOUT_GRID);
     lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_set_style_bg_color(cont, lv_color_make(19, 19, 19), 0);
+    lv_obj_set_style_bg_color(cont, lv_color_make(19, 19, 19), 0); // same as in the icons
     lv_obj_set_style_border_width(cont, 0, 0);
     lv_obj_set_style_radius(cont, 0, 0);
     lv_obj_set_style_pad_row(cont, 0, 0);
@@ -196,7 +196,7 @@ void statubar_update(void) {
 
         case SETTING_POWER_WARNING_TYPE_VISUAL:
             if (low)
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 0, 0), 0);
+                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(UI_COLOR_ERROR), 0);
             else
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
             break;
@@ -207,7 +207,7 @@ void statubar_update(void) {
                     beep();
                     beep_gap = 0;
                 }
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 0, 0), 0);
+                lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(UI_COLOR_ERROR), 0);
             } else
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
             break;
@@ -262,7 +262,7 @@ void statubar_update(void) {
                     snprintf(buf, sizeof(buf), "%d %s, %.2fGB %s", cnt, _lang("clip(s)"), gb, _lang("available"));
             } else {
                 if (sdcard_is_full())
-                    snprintf(buf, sizeof(buf), "#FF0000 %s %s#", _lang("SD Card"), _lang("full"));
+                    snprintf(buf, sizeof(buf), "#%06X %s %s#", UI_COLOR_ERROR, _lang("SD Card"), _lang("full"));
                 else
                     snprintf(buf, sizeof(buf), "%.2fGB %s", gb, _lang("available"));
             }

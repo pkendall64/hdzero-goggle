@@ -145,6 +145,15 @@ typedef enum {
     SETTING_OSD_SHOW_AT_STARTUP_LAST
 } setting_osd_show_at_startup_t;
 
+typedef enum {
+    SETTING_HIGHLIGHT_BLUE = 0,
+    SETTING_HIGHLIGHT_GREEN,
+    SETTING_HIGHLIGHT_RED,
+    SETTING_HIGHLIGHT_AMBER,
+
+    SETTING_HIGHLIGHT_COUNT
+} setting_highlight_t;
+
 typedef struct {
     int x;
     int y;
@@ -187,6 +196,7 @@ typedef struct {
     int orbit;
     setting_osd_embedded_mode_t embedded_mode;
     setting_osd_show_at_startup_t startup_visibility;
+    setting_highlight_t highlight;
     bool is_visible;
     setting_osd_goggle_element_t element[OSD_GOGGLE_NUM];
 } setting_osd_t;

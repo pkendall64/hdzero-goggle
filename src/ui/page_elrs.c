@@ -123,8 +123,8 @@ static lv_obj_t *page_elrs_create(lv_obj_t *parent, panel_arr_t *arr) {
 }
 
 static void page_elrs_reset() {
-    lv_label_set_text(label_wifi_status, _lang("Click to start"));
-    lv_label_set_text(label_bind_status, _lang("Click to start"));
+    row_set_message(label_wifi_status, ROW_TONE_NONE, _lang("Click to start"));
+    row_set_message(label_bind_status, ROW_TONE_NONE, _lang("Click to start"));
 }
 
 static void page_elrs_on_roller(uint8_t key) {
@@ -143,7 +143,7 @@ static void elrs_status_timer(struct _lv_timer_t *timer) {
     lv_timer_del(timer);
     if (status[0] & 4) {
         snprintf(label, sizeof(label), "UID: %d,%d,%d,%d,%d,%d", status[1], status[2], status[3], status[4], status[5], status[6]);
-        lv_label_set_text(label_bind_status, label);
+        row_set_message(label_bind_status, ROW_TONE_NONE, label);
     }
 }
 
@@ -161,8 +161,8 @@ static void elrs_enable_timer(struct _lv_timer_t *timer) {
 }
 
 static void page_elrs_enter() {
-    lv_label_set_text(label_wifi_status, _lang("Click to start"));
-    lv_label_set_text(label_bind_status, _lang("Click to start"));
+    row_set_message(label_wifi_status, ROW_TONE_NONE, _lang("Click to start"));
+    row_set_message(label_bind_status, ROW_TONE_NONE, _lang("Click to start"));
     if (elrs_group.current == 0) {
         request_uid();
     } else {
@@ -189,28 +189,28 @@ static void page_elrs_on_click(uint8_t key, int sel) {
     } else if (sel == POS_WIFI) // start ESP Wifi
     {
         snprintf(buf, sizeof(buf), "%s...", _lang("Starting"));
-        lv_label_set_text(label_wifi_status, buf);
+        row_set_message(label_wifi_status, ROW_TONE_NONE, buf);
         msp_send_packet(MSP_SET_MODE, MSP_PACKET_COMMAND, 1, (uint8_t *)"W");
         lv_timer_handler();
         if (msp_await_resposne(MSP_SET_MODE, 1, (uint8_t *)"P", 1000) != AWAIT_SUCCESS) {
-            snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("FAILED"));
-            lv_label_set_text(label_wifi_status, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
+            row_set_message(label_wifi_status, ROW_TONE_WARN, buf);
         } else {
-            snprintf(buf, sizeof(buf), "#00FF00 %s#", _lang("Success"));
-            lv_label_set_text(label_wifi_status, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("Success"));
+            row_set_message(label_wifi_status, ROW_TONE_SUCCESS, buf);
         }
     } else if (sel == POS_BIND) // start ESP bind
     {
         snprintf(buf, sizeof(buf), "%s...", _lang("Starting"));
-        lv_label_set_text(label_bind_status, buf);
+        row_set_message(label_bind_status, ROW_TONE_NONE, buf);
         msp_send_packet(MSP_SET_MODE, MSP_PACKET_COMMAND, 1, (uint8_t *)"B");
         lv_timer_handler();
         if (msp_await_resposne(MSP_SET_MODE, 1, (uint8_t *)"P", 1000) != AWAIT_SUCCESS) {
-            snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("FAILED"));
-            lv_label_set_text(label_bind_status, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
+            row_set_message(label_bind_status, ROW_TONE_WARN, buf);
         } else {
             snprintf(buf, sizeof(buf), "%s...", _lang("Binding"));
-            lv_label_set_text(label_bind_status, buf);
+            row_set_message(label_bind_status, ROW_TONE_NONE, buf);
             lv_obj_clear_flag(cancel_label, LV_OBJ_FLAG_HIDDEN);
             binding = true;
             lv_timer_handler();
@@ -219,21 +219,21 @@ static void page_elrs_on_click(uint8_t key, int sel) {
             pthread_mutex_lock(&lvgl_mutex);
             switch (response) {
             case AWAIT_SUCCESS:
-                snprintf(buf, sizeof(buf), "#00FF00 %s#", _lang("Success"));
-                lv_label_set_text(label_bind_status, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Success"));
+                row_set_message(label_bind_status, ROW_TONE_SUCCESS, buf);
                 request_uid();
                 break;
             case AWAIT_TIMEDOUT:
-                snprintf(buf, sizeof(buf), "#FEBE00 %s#", _lang("Timeout"));
-                lv_label_set_text(label_bind_status, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Timeout"));
+                row_set_message(label_bind_status, ROW_TONE_WARN, buf);
                 break;
             case AWAIT_FAILED:
-                snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("FAILED"));
-                lv_label_set_text(label_bind_status, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
+                row_set_message(label_bind_status, ROW_TONE_WARN, buf);
                 break;
             case AWAIT_CANCELLED:
-                snprintf(buf, sizeof(buf), "#FEBE00 %s#", _lang("Cancelled"));
-                lv_label_set_text(label_bind_status, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Cancelled"));
+                row_set_message(label_bind_status, ROW_TONE_WARN, buf);
                 // repower the module and re-request binding info
                 disable_esp32();
                 if (g_setting.elrs.enable) {

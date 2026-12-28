@@ -556,9 +556,9 @@ static void page_wifi_update_current_page(int which) {
  * Revert the 'Apply Settings' text back to it's initial text and colored state.
  */
 static void page_wifi_apply_settings_reset() {
-    lv_label_set_text(page_wifi.page_1.apply_settings, _lang("Apply Settings"));
-    lv_label_set_text(page_wifi.page_2.apply_settings, _lang("Apply Settings"));
-    lv_label_set_text(page_wifi.page_3.apply_settings, _lang("Apply Settings"));
+    row_set_message(page_wifi.page_1.apply_settings, ROW_TONE_NONE, _lang("Apply Settings"));
+    row_set_message(page_wifi.page_2.apply_settings, ROW_TONE_NONE, _lang("Apply Settings"));
+    row_set_message(page_wifi.page_3.apply_settings, ROW_TONE_NONE, _lang("Apply Settings"));
     page_wifi.confirm_settings = 0;
 }
 
@@ -739,8 +739,8 @@ static void page_wifi_create_page_3(lv_obj_t *parent) {
  * Main allocation routine for this page.
  */
 static lv_obj_t *page_wifi_create(lv_obj_t *parent, panel_arr_t *arr) {
-    snprintf(INVALID_TOO_SHORT_STR, sizeof(INVALID_TOO_SHORT_STR), "#FF0000 %s#", _lang("Invalid Too Short"));
-    snprintf(INVALID_FORMAT_STR, sizeof(INVALID_FORMAT_STR), "#FF0000 %s#", _lang("Invalid Format"));
+    snprintf(INVALID_TOO_SHORT_STR, sizeof(INVALID_TOO_SHORT_STR), "%s", _lang("Invalid Too Short"));
+    snprintf(INVALID_FORMAT_STR, sizeof(INVALID_FORMAT_STR), "%s", _lang("Invalid Format"));
 
     char buf[128];
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
@@ -807,10 +807,10 @@ static void page_wifi_exit() {
     lv_label_set_text(page_wifi.page_1.ssid.input, page_wifi.page_1.ssid.text[mode]);
     snprintf(page_wifi.page_1.passwd.text[mode], WIFI_PASSWD_MAX, "%s", g_setting.wifi.passwd[mode]);
     page_wifi_mask_password(page_wifi.page_1.passwd.input, strlen(page_wifi.page_1.passwd.text[mode]));
-    lv_label_set_text(page_wifi.page_1.passwd.status, "");
+    row_set_message(page_wifi.page_1.passwd.status, ROW_TONE_NONE, "");
     snprintf(page_wifi.page_3.root_pw.text, WIFI_PASSWD_MAX, "%s", g_setting.wifi.root_pw);
     page_wifi_mask_password(page_wifi.page_3.root_pw.input, strlen(page_wifi.page_3.root_pw.text));
-    lv_label_set_text(page_wifi.page_3.root_pw.status, "");
+    row_set_message(page_wifi.page_3.root_pw.status, ROW_TONE_NONE, "");
 
     page_wifi_dirty_flag_reset();
     page_wifi_apply_settings_reset();
@@ -885,14 +885,14 @@ static void page_wifi_on_roller(uint8_t key) {
 static void page_wifi_handle_apply_button(lv_obj_t *apply_button) {
     uint8_t buf[256];
     if (page_wifi.confirm_settings) {
-        snprintf(buf, sizeof(buf), "#FF0000 %s...#", _lang("Updating WiFi"));
-        lv_label_set_text(apply_button, buf);
+        snprintf(buf, sizeof(buf), "%s...", _lang("Updating WiFi"));
+        row_set_message(apply_button, ROW_TONE_WARN, buf);
         page_wifi_apply_settings_timer = lv_timer_create(page_wifi_apply_settings_timer_cb, 1000, NULL);
         lv_timer_set_repeat_count(page_wifi_apply_settings_timer, 1);
         page_wifi.confirm_settings = 2;
     } else {
-        snprintf(buf, sizeof(buf), "#FFFF00 %s...#", _lang("Click to confirm or Scroll to cancel"));
-        lv_label_set_text(apply_button, buf);
+        snprintf(buf, sizeof(buf), "%s...", _lang("Click to confirm or Scroll to cancel"));
+        row_set_message(apply_button, ROW_TONE_CONFIRM, buf);
         page_wifi.confirm_settings = 1;
     }
 }
@@ -1023,10 +1023,9 @@ static void page_wifi_on_click(uint8_t key, int sel) {
             submenu_exit();
             break;
         case 1: // Page Advanced: RF Channel
+            page_wifi.page_2.rf_channel.active = !page_wifi.page_2.rf_channel.active;
+            slider_set_editing(&page_wifi.page_2.rf_channel.input, page_wifi.page_2.rf_channel.active);
             if (!page_wifi.page_2.rf_channel.active) {
-                page_wifi.page_2.rf_channel.active = true;
-            } else {
-                page_wifi.page_2.rf_channel.active = false;
                 page_wifi.page_2.rf_channel.dirty =
                     lv_slider_get_value(page_wifi.page_2.rf_channel.input.slider) != g_setting.wifi.rf_channel - 1;
             }
@@ -1060,9 +1059,9 @@ static void page_wifi_on_right_button(bool is_short) {
                 if (0 < written) {
                     page_wifi_mask_password(page_wifi.page_3.root_pw.input, strlen(page_wifi.page_3.root_pw.text));
                     if (written < 8) {
-                        lv_label_set_text(page_wifi.page_3.root_pw.status, INVALID_TOO_SHORT_STR);
+                        row_set_message(page_wifi.page_3.root_pw.status, ROW_TONE_WARN, INVALID_TOO_SHORT_STR);
                     } else {
-                        lv_label_set_text(page_wifi.page_3.root_pw.status, "");
+                        row_set_message(page_wifi.page_3.root_pw.status, ROW_TONE_NONE, "");
                         page_wifi.page_3.root_pw.dirty =
                             (0 != strcmp(page_wifi.page_3.root_pw.text, g_setting.wifi.root_pw));
                     }
@@ -1075,9 +1074,9 @@ static void page_wifi_on_right_button(bool is_short) {
                     if (keyboard_get_text(page_wifi.page_2.ip_addr.text, WIFI_NETWORK_MAX)) {
                         lv_label_set_text(page_wifi.page_2.ip_addr.input, page_wifi.page_2.ip_addr.text);
                         if (!page_wifi_is_network_address_valid(page_wifi.page_2.ip_addr.text)) {
-                            lv_label_set_text(page_wifi.page_2.ip_addr.status, INVALID_FORMAT_STR);
+                            row_set_message(page_wifi.page_2.ip_addr.status, ROW_TONE_WARN, INVALID_FORMAT_STR);
                         } else {
-                            lv_label_set_text(page_wifi.page_2.ip_addr.status, "");
+                            row_set_message(page_wifi.page_2.ip_addr.status, ROW_TONE_NONE, "");
                         }
                         page_wifi.page_2.ip_addr.dirty =
                             (0 != strcmp(page_wifi.page_2.ip_addr.text, g_setting.wifi.ip_addr));
@@ -1100,9 +1099,9 @@ static void page_wifi_on_right_button(bool is_short) {
                     if (keyboard_get_text(page_wifi.page_2.netmask.text, WIFI_NETWORK_MAX)) {
                         lv_label_set_text(page_wifi.page_2.netmask.input, page_wifi.page_2.netmask.text);
                         if (!page_wifi_is_network_address_valid(page_wifi.page_2.netmask.text)) {
-                            lv_label_set_text(page_wifi.page_2.netmask.status, INVALID_FORMAT_STR);
+                            row_set_message(page_wifi.page_2.netmask.status, ROW_TONE_WARN, INVALID_FORMAT_STR);
                         } else {
-                            lv_label_set_text(page_wifi.page_2.netmask.status, "");
+                            row_set_message(page_wifi.page_2.netmask.status, ROW_TONE_NONE, "");
                         }
                         page_wifi.page_2.netmask.dirty =
                             (0 != strcmp(page_wifi.page_2.netmask.text, g_setting.wifi.netmask));
@@ -1118,9 +1117,9 @@ static void page_wifi_on_right_button(bool is_short) {
                     if (0 < written) {
                         page_wifi_mask_password(page_wifi.page_1.passwd.input, strlen(page_wifi.page_1.passwd.text[mode]));
                         if (written < 8) {
-                            lv_label_set_text(page_wifi.page_1.passwd.status, INVALID_TOO_SHORT_STR);
+                            row_set_message(page_wifi.page_1.passwd.status, ROW_TONE_WARN, INVALID_TOO_SHORT_STR);
                         } else {
-                            lv_label_set_text(page_wifi.page_1.passwd.status, "");
+                            row_set_message(page_wifi.page_1.passwd.status, ROW_TONE_NONE, "");
                             page_wifi.page_1.passwd.dirty =
                                 (0 != strcmp(page_wifi.page_1.passwd.text[mode], g_setting.wifi.passwd[mode]));
                         }
@@ -1131,9 +1130,9 @@ static void page_wifi_on_right_button(bool is_short) {
                     if (keyboard_get_text(page_wifi.page_2.gateway.text, WIFI_NETWORK_MAX)) {
                         lv_label_set_text(page_wifi.page_2.gateway.input, page_wifi.page_2.gateway.text);
                         if (!page_wifi_is_network_address_valid(page_wifi.page_2.gateway.text)) {
-                            lv_label_set_text(page_wifi.page_2.gateway.status, INVALID_FORMAT_STR);
+                            row_set_message(page_wifi.page_2.gateway.status, ROW_TONE_WARN, INVALID_FORMAT_STR);
                         } else {
-                            lv_label_set_text(page_wifi.page_2.gateway.status, "");
+                            row_set_message(page_wifi.page_2.gateway.status, ROW_TONE_NONE, "");
                         }
                         page_wifi.page_2.gateway.dirty =
                             (0 != strcmp(page_wifi.page_2.gateway.text, g_setting.wifi.gateway));
@@ -1147,9 +1146,9 @@ static void page_wifi_on_right_button(bool is_short) {
                     if (keyboard_get_text(page_wifi.page_2.dns.text, WIFI_NETWORK_MAX)) {
                         lv_label_set_text(page_wifi.page_2.dns.input, page_wifi.page_2.dns.text);
                         if (!page_wifi_is_network_address_valid(page_wifi.page_2.dns.text)) {
-                            lv_label_set_text(page_wifi.page_2.dns.status, INVALID_FORMAT_STR);
+                            row_set_message(page_wifi.page_2.dns.status, ROW_TONE_WARN, INVALID_FORMAT_STR);
                         } else {
-                            lv_label_set_text(page_wifi.page_2.dns.status, "");
+                            row_set_message(page_wifi.page_2.dns.status, ROW_TONE_NONE, "");
                         }
                         page_wifi.page_2.dns.dirty =
                             (0 != strcmp(page_wifi.page_2.dns.text, g_setting.wifi.dns));

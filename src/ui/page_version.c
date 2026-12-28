@@ -172,7 +172,7 @@ static esp_loader_error_t flash_esp32_file(char *path, uint32_t offset) {
         return ESP_LOADER_SUCCESS;
     }
 
-    lv_label_set_text(btn_esp, path);
+    row_set_message(btn_esp, ROW_TONE_NONE, path);
     lv_timer_handler();
 
     fseek(image, 0L, SEEK_END);
@@ -272,7 +272,7 @@ static void flash_vtx() {
 
     lv_obj_clear_flag(bar_vtx, LV_OBJ_FLAG_HIDDEN);
     snprintf(buf, sizeof(buf), "%s...", _lang("Flashing"));
-    lv_label_set_text(btn_vtx, buf);
+    row_set_message(btn_vtx, ROW_TONE_NONE, buf);
     lv_timer_handler();
 
     remove(PROGRESS_VTX); // left by an earlier update
@@ -285,18 +285,18 @@ static void flash_vtx() {
 
     if (ret == 1) {
         if (fs_compare_files("/tmp/HDZERO_TX.bin", "/tmp/HDZERO_TX_RB.bin")) {
-            snprintf(buf, sizeof(buf), "#00FF00 %s#", _lang("SUCCESS"));
-            lv_label_set_text(btn_vtx, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("SUCCESS"));
+            row_set_message(btn_vtx, ROW_TONE_SUCCESS, buf);
         } else {
-            snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("Verification failed, try it again"));
-            lv_label_set_text(btn_vtx, buf);
+            snprintf(buf, sizeof(buf), "%s", _lang("Verification failed, try it again"));
+            row_set_message(btn_vtx, ROW_TONE_WARN, buf);
         }
     } else if (ret == 2) {
-        snprintf(buf, sizeof(buf), "#FFFF00 %s.#", _lang("No firmware found"));
-        lv_label_set_text(btn_vtx, buf);
+        snprintf(buf, sizeof(buf), "%s.", _lang("No firmware found"));
+        row_set_message(btn_vtx, ROW_TONE_WARN, buf);
     } else {
-        snprintf(buf, sizeof(buf), "#FF0000 %s...#", _lang("Failed, check connection"));
-        lv_label_set_text(btn_vtx, buf);
+        snprintf(buf, sizeof(buf), "%s...", _lang("Failed, check connection"));
+        row_set_message(btn_vtx, ROW_TONE_WARN, buf);
     }
     lv_timer_handler();
 
@@ -336,7 +336,7 @@ static void flash_goggle() {
     lv_obj_clear_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
 
     snprintf(buf, sizeof(buf), "%s... %s... ", _lang("WAIT"), _lang("DO NOT POWER OFF"));
-    lv_label_set_text(btn_goggle, buf);
+    row_set_message(btn_goggle, ROW_TONE_NONE, buf);
     lv_timer_handler();
 
     remove(PROGRESS_GOGGLE); // left by an earlier update
@@ -368,14 +368,14 @@ static void flash_goggle() {
         reboot_flag = true;
         lv_timer_handler();
     } else if (ret == 2) {
-        snprintf(buf, sizeof(buf), "#FFFF00 %s.#", _lang("No firmware found"));
-        lv_label_set_text(btn_goggle, buf);
+        snprintf(buf, sizeof(buf), "%s.", _lang("No firmware found"));
+        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
     } else if (ret == 3) {
-        snprintf(buf, sizeof(buf), "#FFFF00 %s. %s.#", _lang("Multiple versions been found"), _lang("Keep only one"));
-        lv_label_set_text(btn_goggle, buf);
+        snprintf(buf, sizeof(buf), "%s. %s.", _lang("Multiple versions been found"), _lang("Keep only one"));
+        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
     } else {
-        snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("FAILED"));
-        lv_label_set_text(btn_goggle, buf);
+        snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
+        row_set_message(btn_goggle, ROW_TONE_WARN, buf);
     }
     lv_obj_add_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
 }
@@ -690,7 +690,7 @@ static void page_version_fw_select_toggle_panel(fw_select_t *fw_select) {
         pp_version.on_right_button = NULL;
     } else {
         for (int i = 0; i < pp_version.p_arr.max; ++i) {
-            lv_obj_add_flag(pp_version.p_arr.panel[i], LV_OBJ_FLAG_HIDDEN);
+            row_bar_show(pp_version.p_arr.panel[i], false);
         }
         lv_obj_add_style(fw_select_current->dropdown, &style_dropdown, LV_PART_MAIN);
 
@@ -759,7 +759,7 @@ static void page_version_fw_select_hide(fw_select_t *fw_select) {
 
 static void page_version_on_roller_fw_select(uint8_t key) {
     for (int i = 0; i < pp_version.p_arr.max; ++i) {
-        lv_obj_add_flag(pp_version.p_arr.panel[i], LV_OBJ_FLAG_HIDDEN);
+        row_bar_show(pp_version.p_arr.panel[i], false);
     }
     lv_obj_remove_style(fw_select_current->dropdown, &style_dropdown, LV_PART_MAIN);
 
@@ -784,7 +784,7 @@ static void page_version_on_roller_fw_select(uint8_t key) {
         lv_obj_add_style(fw_select_current->dropdown, &style_dropdown, LV_PART_MAIN);
         break;
     default:
-        lv_obj_clear_flag(pp_version.p_arr.panel[pp_version.p_arr.cur], LV_OBJ_FLAG_HIDDEN);
+        row_bar_show(pp_version.p_arr.panel[pp_version.p_arr.cur], true);
         break;
     }
 }
@@ -836,17 +836,14 @@ static void page_version_fw_select_create(const char *device, fw_select_t *fw_se
     lv_obj_set_layout(fw_select->container, LV_LAYOUT_GRID);
     lv_obj_clear_flag(fw_select->container, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(fw_select->container, &style_context, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(fw_select->container, lv_color_make(19, 19, 19), 0);
+    lv_obj_set_style_bg_color(fw_select->container, lv_color_hex(UI_COLOR_PANEL), 0);
     lv_obj_set_style_grid_column_dsc_array(fw_select->container, msgbox_col_dsc, 0);
     lv_obj_set_style_grid_row_dsc_array(fw_select->container, mbsbox_row_dsc, 0);
 
     fw_select->this.max = 3;
     create_select_item(&fw_select->this, fw_select->container);
-    for (int i = 0; i < fw_select->this.max; ++i) {
-        lv_obj_set_style_bg_color(fw_select->this.panel[i], lv_color_make(0x44, 0x44, 0x44), 0);
-    }
     fw_select->page = pp_version.p_arr;
-    fw_select->dropdown = create_dropdown_item(fw_select->container, "", 1, 0, UI_VERSION_FIRMWARE_MSGBOX_SIZE, 1, 4, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
+    fw_select->dropdown = create_dropdown_item(fw_select->container, "", 1, 0, UI_VERSION_FIRMWARE_MSGBOX_SIZE, 1, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
     fw_select->update = create_label_item(fw_select->container, text, 1, 1, 4);
     snprintf(text, sizeof(text), "< %s", _lang("Back"));
     fw_select->back = create_label_item(fw_select->container, text, 1, 2, 4);
@@ -856,10 +853,6 @@ static void page_version_fw_select_create(const char *device, fw_select_t *fw_se
     lv_obj_add_style(fw_select->dropdown, &style_dropdown, LV_PART_MAIN);
     lv_obj_add_style(fw_select->update, &style_context, LV_PART_MAIN);
     lv_obj_add_style(fw_select->back, &style_context, LV_PART_MAIN);
-
-    lv_obj_t *list = lv_dropdown_get_list(fw_select->dropdown);
-    lv_obj_add_style(list, &style_dropdown, LV_PART_MAIN);
-    lv_obj_set_style_text_color(list, lv_color_make(0, 0, 0), LV_PART_SELECTED | LV_STATE_CHECKED);
 
     page_version_fw_select_populate(fw_select);
     page_version_fw_select_hide(fw_select);
@@ -1116,7 +1109,7 @@ static void elrs_version_timer(struct _lv_timer_t *timer) {
 }
 
 static void reset_all_settings_reset_label_text() {
-    lv_label_set_text(btn_reset_all_settings, _lang("Reset all settings"));
+    row_set_message(btn_reset_all_settings, ROW_TONE_NONE, _lang("Reset all settings"));
 }
 
 static void page_version_enter() {
@@ -1186,8 +1179,8 @@ static void page_version_on_click(uint8_t key, int sel) {
                 lv_obj_clear_flag(msgbox_settings_reset, LV_OBJ_FLAG_HIDDEN);
                 app_state_push(APP_STATE_USER_INPUT_DISABLED);
             } else {
-                snprintf(buf, sizeof(buf), "#FFFF00 %s#", _lang("Click to confirm or Scroll to cancel"));
-                lv_label_set_text(btn_reset_all_settings, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("Click to confirm or Scroll to cancel"));
+                row_set_message(btn_reset_all_settings, ROW_TONE_CONFIRM, buf);
                 reset_all_settings_confirm = CONFIRMATION_CONFIRMED;
             }
         } else if (sel == ROW_UPDATE_VTX) {
@@ -1204,17 +1197,17 @@ static void page_version_on_click(uint8_t key, int sel) {
             lv_obj_clear_flag(bar_esp, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(label_esp, LV_OBJ_FLAG_HIDDEN);
             snprintf(buf, sizeof(buf), "%s...", _lang("Flashing"));
-            lv_label_set_text(btn_esp, buf);
+            row_set_message(btn_esp, ROW_TONE_NONE, buf);
             lv_timer_handler();
             esp_loader_error_t ret = flash_elrs();
             lv_obj_add_flag(bar_esp, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(label_esp, LV_OBJ_FLAG_HIDDEN);
             if (ret == ESP_LOADER_SUCCESS) {
-                snprintf(buf, sizeof(buf), "#00FF00 %s#", _lang("SUCCESS"));
-                lv_label_set_text(btn_esp, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("SUCCESS"));
+                row_set_message(btn_esp, ROW_TONE_SUCCESS, buf);
             } else {
-                snprintf(buf, sizeof(buf), "#FF0000 %s#", _lang("FAILED"));
-                lv_label_set_text(btn_esp, buf);
+                snprintf(buf, sizeof(buf), "%s", _lang("FAILED"));
+                row_set_message(btn_esp, ROW_TONE_WARN, buf);
             }
             page_version_enter();
         }
@@ -1271,17 +1264,17 @@ void version_update_title() {
 
     if (ROW_UPDATE_VTX > 0) {
         snprintf(buf, sizeof(buf), "%s VTX", _lang("Update"));
-        lv_label_set_text(btn_vtx, buf);
+        row_set_message(btn_vtx, ROW_TONE_NONE, buf);
     }
 
     if (!reboot_flag) {
         snprintf(buf, sizeof(buf), "%s %s", _lang("Update"), _lang("Goggle"));
-        lv_label_set_text(btn_goggle, buf);
+        row_set_message(btn_goggle, ROW_TONE_NONE, buf);
     }
 
     if (ROW_UPDATE_ESP32 > 0) {
         snprintf(buf, sizeof(buf), "%s ESP32", _lang("Update"));
-        lv_label_set_text(btn_esp, buf);
+        row_set_message(btn_esp, ROW_TONE_NONE, buf);
     }
 }
 

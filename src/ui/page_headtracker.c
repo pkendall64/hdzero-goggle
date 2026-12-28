@@ -281,7 +281,7 @@ static void ht_angle_dec(void) {
 
 static void page_headtracker_exit_slider() {
     app_state_push(APP_STATE_SUBMENU);
-    lv_obj_add_style(slider_group.slider, &style_silder_main, LV_PART_MAIN);
+    slider_set_editing(&slider_group, false);
     ini_putl("ht", "max_angle", g_setting.ht.max_angle, SETTING_INI);
     angle_slider_selected = false;
 }
@@ -330,7 +330,7 @@ static void page_headtracker_on_click_page1(uint8_t key, int sel) {
             page_headtracker_exit_slider();
         } else {
             app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
-            lv_obj_add_style(slider_group.slider, &style_silder_select, LV_PART_MAIN);
+            slider_set_editing(&slider_group, true);
             angle_slider_selected = true;
         }
     }

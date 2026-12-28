@@ -147,7 +147,7 @@ void lvgl_init() {
     lv_theme_t *theme = lv_theme_default_init(dispp, lv_color_make(0xff, 0xff, 0xff), lv_palette_main(LV_PALETTE_RED),
                                               false, LV_FONT_DEFAULT);
     lv_disp_set_theme(dispp, theme);
-    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_make(64, 64, 64), 0);
+    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_black(), 0);
 }
 
 int main(int argc, char *argv[]) {

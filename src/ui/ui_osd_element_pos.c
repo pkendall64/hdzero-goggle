@@ -203,18 +203,18 @@ static void ui_set_selection(int row) {
 }
 
 static void reset_all_osd_elements_reset_label_text() {
-    lv_label_set_text(label_reset_all_osd_elements, _lang("Reset all elements (both modes)"));
+    row_set_message(label_reset_all_osd_elements, ROW_TONE_NONE, _lang("Reset all elements (both modes)"));
     reset_all_elements_confirm = CONFIRMATION_UNCONFIRMED;
 }
 
 static void save_osd_elements_reset_label_text() {
-    lv_label_set_text(label_save_osd_elements, _lang("Save changes"));
+    row_set_message(label_save_osd_elements, ROW_TONE_NONE, _lang("Save changes"));
     lv_obj_set_style_text_font(label_save_osd_elements, UI_PAGE_TEXT_FONT, 0);
     save_changes_confirm = CONFIRMATION_UNCONFIRMED;
 }
 
 static void cancel_osd_elements_reset_label_text() {
-    lv_label_set_text(label_cancel_osd_elements, _lang("Cancel"));
+    row_set_message(label_cancel_osd_elements, ROW_TONE_NONE, _lang("Cancel"));
     lv_obj_set_style_text_font(label_cancel_osd_elements, UI_PAGE_TEXT_FONT, 0);
     cancel_changes_confirm = CONFIRMATION_UNCONFIRMED;
 }
@@ -399,10 +399,7 @@ static int ui_handle_click() {
     case ROW_OSD_ELEMENT:
         if (ui_state != UI_STATE_FOCUSED) {
             ui_state = UI_STATE_FOCUSED;
-            lv_obj_t *list = lv_dropdown_get_list(dropdown_osd_element);
             lv_dropdown_open(dropdown_osd_element);
-            lv_obj_add_style(list, &style_dropdown, LV_PART_MAIN);
-            lv_obj_set_style_text_color(list, lv_color_make(0, 0, 0), LV_PART_SELECTED | LV_STATE_CHECKED);
         } else {
             ui_state = UI_STATE_SCROLL;
             lv_event_send(dropdown_osd_element, LV_EVENT_RELEASED, NULL);
@@ -419,20 +416,20 @@ static int ui_handle_click() {
     case ROW_OSD_ELEMENT_POS_X:
         if (ui_state != UI_STATE_FOCUSED) {
             ui_state = UI_STATE_FOCUSED;
-            lv_obj_add_style(slider_group_osd_element_pos_x.slider, &style_silder_select, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_x, true);
         } else {
             ui_state = UI_STATE_SCROLL;
-            lv_obj_add_style(slider_group_osd_element_pos_x.slider, &style_silder_main, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_x, false);
         }
         break;
 
     case ROW_OSD_ELEMENT_POS_Y:
         if (ui_state != UI_STATE_FOCUSED) {
             ui_state = UI_STATE_FOCUSED;
-            lv_obj_add_style(slider_group_osd_element_pos_y.slider, &style_silder_select, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_y, true);
         } else {
             ui_state = UI_STATE_SCROLL;
-            lv_obj_add_style(slider_group_osd_element_pos_y.slider, &style_silder_main, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_y, false);
         }
         break;
 
@@ -443,8 +440,8 @@ static int ui_handle_click() {
         }
 
         lv_obj_set_style_text_font(label_cancel_osd_elements, UI_PAGE_LABEL_FONT, 0);
-        snprintf(buf, sizeof(buf), "#FFFF00 %s/%s#", _lang("click to confirm"), _lang("scroll to cancel"));
-        lv_label_set_text(label_cancel_osd_elements, buf);
+        snprintf(buf, sizeof(buf), "%s/%s", _lang("click to confirm"), _lang("scroll to cancel"));
+        row_set_message(label_cancel_osd_elements, ROW_TONE_CONFIRM, buf);
         cancel_changes_confirm = CONFIRMATION_CONFIRMED;
         return 0;
 
@@ -461,8 +458,8 @@ static int ui_handle_click() {
         }
 
         lv_obj_set_style_text_font(label_save_osd_elements, UI_PAGE_LABEL_FONT, 0);
-        snprintf(buf, sizeof(buf), "#FFFF00 %s/%s#", _lang("click to confirm"), _lang("scroll to cancel"));
-        lv_label_set_text(label_save_osd_elements, buf);
+        snprintf(buf, sizeof(buf), "%s/%s", _lang("click to confirm"), _lang("scroll to cancel"));
+        row_set_message(label_save_osd_elements, ROW_TONE_CONFIRM, buf);
         save_changes_confirm = CONFIRMATION_CONFIRMED;
         return 0;
 
@@ -477,14 +474,14 @@ static int ui_handle_click() {
 
             update_ui();
             osd_update_element_positions();
-            snprintf(buf, sizeof(buf), "#00FF00 %s.#", _lang("Elements reset"));
-            lv_label_set_text(label_reset_all_osd_elements, buf);
+            snprintf(buf, sizeof(buf), "%s.", _lang("Elements reset"));
+            row_set_message(label_reset_all_osd_elements, ROW_TONE_SUCCESS, buf);
             lv_timer_reset(reset_all_osd_elements_timer);
             lv_timer_resume(reset_all_osd_elements_timer);
             reset_all_elements_confirm = CONFIRMATION_TIMEOUT;
         } else {
-            snprintf(buf, sizeof(buf), "#FFFF00 %s/%s#", _lang("click to confirm"), _lang("scroll to cancel"));
-            lv_label_set_text(label_reset_all_osd_elements, buf);
+            snprintf(buf, sizeof(buf), "%s/%s", _lang("click to confirm"), _lang("scroll to cancel"));
+            row_set_message(label_reset_all_osd_elements, ROW_TONE_CONFIRM, buf);
             reset_all_elements_confirm = CONFIRMATION_CONFIRMED;
         }
         return 0;
@@ -503,10 +500,10 @@ static void reset_ui() {
             lv_event_send(dropdown_osd_element, LV_EVENT_RELEASED, NULL);
             break;
         case ROW_OSD_ELEMENT_POS_X:
-            lv_obj_add_style(slider_group_osd_element_pos_x.slider, &style_silder_main, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_x, false);
             break;
         case ROW_OSD_ELEMENT_POS_Y:
-            lv_obj_add_style(slider_group_osd_element_pos_y.slider, &style_silder_main, LV_PART_MAIN);
+            slider_set_editing(&slider_group_osd_element_pos_y, false);
             break;
 
         default:
@@ -536,19 +533,20 @@ void ui_osd_element_pos_init(void) {
     lv_obj_set_layout(ui_root_container, LV_LAYOUT_GRID);
     lv_obj_clear_flag(ui_root_container, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(ui_root_container, &style_context, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(ui_root_container, 0, 0);
     lv_obj_set_style_grid_column_dsc_array(ui_root_container, col_dsc, 0);
     lv_obj_set_style_grid_row_dsc_array(ui_root_container, row_dsc, 0);
     create_select_item(&ui_selection_panel, ui_root_container);
 
     // create all elements
-    create_btn_group_item_compact(&btn_group_osd_mode, ui_root_container, 2, _lang("Mode"), "4x3", "16x9", "", "", ROW_OSD_MODE, 40, 80, UI_OSD_TEXT_FONT);
+    create_btn_group_item_compact(&btn_group_osd_mode, ui_root_container, 2, _lang("Mode"), "4x3", "16x9", "", "", ROW_OSD_MODE, 40, UI_OSD_TEXT_FONT);
 
     snprintf(buf, sizeof(buf), "%s: ", _lang("Element"));
     create_label_item_compact(ui_root_container, buf, 1, ROW_OSD_ELEMENT, 1, 40, LV_TEXT_ALIGN_LEFT, LV_GRID_ALIGN_START, UI_OSD_TEXT_FONT);
     fill_osd_elements_str();
-    dropdown_osd_element = create_dropdown_item(ui_root_container, osd_elements_str, 2, ROW_OSD_ELEMENT, 160, 30, 2, 2, LV_GRID_ALIGN_STRETCH, UI_OSD_TEXT_FONT);
+    dropdown_osd_element = create_dropdown_item(ui_root_container, osd_elements_str, 2, ROW_OSD_ELEMENT, 160, 30, 2, LV_GRID_ALIGN_STRETCH, UI_OSD_TEXT_FONT);
 
-    create_btn_group_item_compact(&btn_group_osd_show_element, ui_root_container, 2, _lang("Show"), _lang("Yes"), _lang("No"), "", "", ROW_OSD_SHOW_ELEMENT, 40, 80, UI_OSD_TEXT_FONT);
+    create_btn_group_item_compact(&btn_group_osd_show_element, ui_root_container, 2, _lang("Show"), _lang("Yes"), _lang("No"), "", "", ROW_OSD_SHOW_ELEMENT, 40, UI_OSD_TEXT_FONT);
     create_slider_item_compact(&slider_group_osd_element_pos_x, ui_root_container, _lang("Pos-X"), OSD_ELEMENT_MAX_X_POS, 0, ROW_OSD_ELEMENT_POS_X, UI_OSD_TEXT_FONT);
     create_slider_item_compact(&slider_group_osd_element_pos_y, ui_root_container, _lang("Pos-Y"), OSD_ELEMENT_MAX_Y_POS, 0, ROW_OSD_ELEMENT_POS_Y, UI_OSD_TEXT_FONT);
     label_save_osd_elements = create_label_item_compact(ui_root_container, _lang("Save changes"), 0, ROW_SAVE, 5, 40, LV_TEXT_ALIGN_CENTER, LV_GRID_ALIGN_CENTER, UI_OSD_TEXT_FONT);
@@ -556,7 +554,7 @@ void ui_osd_element_pos_init(void) {
     label_reset_all_osd_elements = create_label_item_compact(ui_root_container, _lang("Reset all elements (both modes)"), 0, ROW_RESET_ELEMENTS, 5, 30, LV_TEXT_ALIGN_CENTER, LV_GRID_ALIGN_CENTER, UI_PAGE_LABEL_FONT);
 
     // make the menu semi-transparent
-    lv_obj_set_style_bg_opa(ui_root_container, LV_OPA_70, 0);
+    lv_obj_set_style_bg_opa(ui_root_container, LV_OPA_90, 0);
 
     // set menu selections
     update_ui();

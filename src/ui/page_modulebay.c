@@ -1,6 +1,7 @@
 #include <log/log.h>
 #include <minIni.h>
 
+#include "../conf/ui.h"
 #include "core/common.hh"
 #include "core/settings.h"
 #include "module/module.h"
@@ -17,7 +18,7 @@ static lv_obj_t *back_btn2;
 
 static lv_obj_t *page_item_focused = NULL;
 
-static lv_coord_t col_dsc[] = {160, 120, 240, 240, 240, 100, LV_GRID_TEMPLATE_LAST};
+static lv_coord_t col_dsc[] = {UI_SOURCE_COLS};
 static lv_coord_t row_dsc[] = {60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST};
 
 void show_module_settings(int mode) {
@@ -90,12 +91,12 @@ static lv_obj_t *page_create(lv_obj_t *parent, panel_arr_t *arr) {
     // create menu entries
     create_label_item(cont, "Type", 1, 0, 1);
     btn_module_type = create_dropdown_item(cont, "Unknown\nSwitch\nrapidFIRE\nSteadyview\nSteadyview-X", 2, 0,
-        240, 40, 1, 4, LV_GRID_ALIGN_START, &lv_font_montserrat_26);
+                                           UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
 
     // settings/mode menu entries
     lbl_module_mode = create_label_item(cont, "Mode", 1, 1, 1);
     btn_module_mode = create_dropdown_item(cont, "None", 2, 1,
-        240, 40, 1, 4, LV_GRID_ALIGN_START, &lv_font_montserrat_26);
+                                           UI_INPUT_DROPDOWN_WIDTH, UI_OPTION_HEIGHT, 3, LV_GRID_ALIGN_START, UI_PAGE_TEXT_FONT);
 
     // back buttons in possible locations
     back_btn1 = create_label_item(cont, "< Back", 1, 1, 1);
@@ -126,10 +127,7 @@ static void page_on_click(uint8_t key, int sel) {
 
     case 0:
         if (!page_item_focused) {
-            lv_obj_t *list = lv_dropdown_get_list(btn_module_type);
             lv_dropdown_open(btn_module_type);
-            lv_obj_add_style(list, &style_dropdown, LV_PART_MAIN);
-            lv_obj_set_style_text_color(list, lv_color_make(0, 0, 0), LV_PART_SELECTED | LV_STATE_CHECKED);
             page_item_focused = btn_module_type;
             pp_modulebay.p_arr.max = 0; // we are now in control of the roller
         } else {
@@ -140,11 +138,11 @@ static void page_on_click(uint8_t key, int sel) {
         break;
 
     case 1:
+        if (lv_obj_has_flag(btn_module_mode, LV_OBJ_FLAG_HIDDEN)) {
+            break; // this row is the back button
+        }
         if (!page_item_focused) {
-            lv_obj_t *list = lv_dropdown_get_list(btn_module_mode);
             lv_dropdown_open(btn_module_mode);
-            lv_obj_add_style(list, &style_dropdown, LV_PART_MAIN);
-            lv_obj_set_style_text_color(list, lv_color_make(0, 0, 0), LV_PART_SELECTED | LV_STATE_CHECKED);
             page_item_focused = btn_module_mode;
             pp_modulebay.p_arr.max = 0; // we are now in control of the roller
         } else {

@@ -20,8 +20,6 @@ source_info_t g_source_info;
 /////////////////////////////////////////////////////////////////////////////
 
 LV_IMG_DECLARE(img_arrow);
-LV_IMG_DECLARE(img_arrow0);
-LV_IMG_DECLARE(img_arrow1);
 int create_text(struct menu_obj_s *s, lv_obj_t *parent, bool is_icon, const char *txt,
                 lv_menu_builder_variant_t builder_variant) {
     lv_obj_t *obj = lv_menu_cont_create(parent);
@@ -60,20 +58,127 @@ void create_select_item(panel_arr_t *arr, lv_obj_t *parent) {
         arr->panel[i] = lv_obj_create(parent);
         lv_obj_clear_flag(arr->panel[i], LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(arr->panel[i], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(arr->panel[i], FLAG_SELECTABLE);
+        lv_obj_add_flag(arr->panel[i], FLAG_SELECTABLE | FLAG_ROW_BAR);
         lv_obj_add_style(arr->panel[i], &style_select, LV_PART_MAIN);
         lv_obj_set_grid_cell(arr->panel[i], LV_GRID_ALIGN_STRETCH, 0, 6,
                              LV_GRID_ALIGN_STRETCH, i, 1);
     }
 }
+
+static bool row_bar_covers(lv_obj_t *bar, lv_obj_t *obj) {
+    const int first = lv_obj_get_style_grid_cell_row_pos(bar, LV_PART_MAIN);
+    const int count = lv_obj_get_style_grid_cell_row_span(bar, LV_PART_MAIN);
+    const int row = lv_obj_get_style_grid_cell_row_pos(obj, LV_PART_MAIN);
+    return row >= first && row < first + count;
+}
+
+// The visible bar behind an object, or NULL if its row is not selected.
+static lv_obj_t *row_bar_find(lv_obj_t *obj) {
+    lv_obj_t *parent = lv_obj_get_parent(obj);
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(parent); i++) {
+        lv_obj_t *bar = lv_obj_get_child(parent, i);
+        if (lv_obj_has_flag(bar, FLAG_ROW_BAR) && !lv_obj_has_flag(bar, LV_OBJ_FLAG_HIDDEN) && row_bar_covers(bar, obj)) {
+            return bar;
+        }
+    }
+    return NULL;
+}
+
+static void row_bar_reset_color(lv_obj_t *bar) {
+    lv_obj_remove_local_style_prop(bar, LV_STYLE_BG_COLOR, LV_PART_MAIN);
+}
+
+static void row_set_state(lv_obj_t *obj, bool selected) {
+    if (selected) {
+        lv_obj_add_state(obj, STATE_ROW);
+    } else {
+        lv_obj_clear_state(obj, STATE_ROW);
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(obj); i++) {
+        row_set_state(lv_obj_get_child(obj, i), selected);
+    }
+}
+
+// Shows or hides the bar of a row, and recolors everything on it to match.
+void row_bar_show(lv_obj_t *bar, bool visible) {
+    if (visible != lv_obj_has_flag(bar, LV_OBJ_FLAG_HIDDEN)) {
+        return;
+    }
+
+    row_bar_reset_color(bar);
+    if (visible) {
+        lv_obj_clear_flag(bar, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    lv_obj_t *parent = lv_obj_get_parent(bar);
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(parent); i++) {
+        lv_obj_t *obj = lv_obj_get_child(parent, i);
+        if (lv_obj_has_flag(obj, FLAG_ROW_BAR) || !row_bar_covers(bar, obj)) {
+            continue;
+        }
+        if (lv_obj_check_type(obj, &lv_label_class)) {
+            lv_obj_remove_style(obj, &style_row_text, STATE_ROW);
+            lv_obj_add_style(obj, &style_row_text, STATE_ROW);
+        }
+        row_set_state(obj, visible);
+    }
+}
+
 void set_select_item(const panel_arr_t *arr, int row) {
-    int i;
-    for (i = 0; i < MAX_PANELS; ++i) {
-        lv_obj_add_flag(arr->panel[i], LV_OBJ_FLAG_HIDDEN);
+    // Hide first: a bar can cover a row that has a bar of its own.
+    for (int i = 0; i < MAX_PANELS; ++i) {
+        if (i != row) {
+            row_bar_show(arr->panel[i], false);
+        }
     }
 
     if (row >= 0 && row < MAX_PANELS) {
-        lv_obj_clear_flag(arr->panel[row], LV_OBJ_FLAG_HIDDEN);
+        row_bar_show(arr->panel[row], true);
+    }
+}
+
+// Sets the text of a label along with the color that goes with it. On the
+// selected row the color goes on the bar, to keep the text readable.
+void row_set_message(lv_obj_t *label, row_tone_t tone, const char *text) {
+    lv_obj_t *bar = row_bar_find(label);
+    lv_color_t color = lv_color_hex(TEXT_COLOR_DEFAULT);
+
+    if (tone == ROW_TONE_CONFIRM) {
+        color = style_confirm_color();
+    } else if (tone == ROW_TONE_WARN) {
+        color = lv_color_hex(UI_COLOR_ERROR);
+    } else if (tone == ROW_TONE_SUCCESS) {
+        color = lv_color_hex(UI_COLOR_SUCCESS);
+    }
+
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_color(label, color, 0);
+    if (bar) {
+        if (tone == ROW_TONE_NONE) {
+            row_bar_reset_color(bar);
+        } else {
+            lv_obj_set_style_bg_color(bar, color, 0);
+        }
+    }
+}
+
+// Marks a slider, and the row it is on, as being adjusted with the dial.
+void slider_set_editing(slider_group_t *slider_group, bool editing) {
+    lv_obj_t *bar = row_bar_find(slider_group->slider);
+
+    if (editing) {
+        lv_obj_add_state(slider_group->slider, STATE_EDIT);
+    } else {
+        lv_obj_clear_state(slider_group->slider, STATE_EDIT);
+    }
+    if (bar) {
+        if (editing) {
+            lv_obj_set_style_bg_color(bar, style_highlight_color(), 0);
+        } else {
+            row_bar_reset_color(bar);
+        }
     }
 }
 
@@ -82,13 +187,12 @@ lv_obj_t *create_msgbox_item(const char *title, const char *message) {
     lv_obj_set_width(msgbox, UI_PAGE_MSG_BOX_SIZE);
     lv_obj_center(msgbox);
 
-    lv_obj_set_style_bg_color(msgbox, lv_color_make(19, 19, 19), 0);
+    lv_obj_set_style_bg_color(msgbox, lv_color_hex(UI_COLOR_PANEL), 0);
+    lv_obj_set_style_radius(msgbox, UI_ROW_RADIUS, 0);
 
-    lv_obj_set_style_text_color(lv_msgbox_get_title(msgbox), lv_color_make(0, 255, 0), 0);
-    lv_obj_set_style_text_color(lv_msgbox_get_text(msgbox), lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-
-    lv_obj_set_style_border_width(msgbox, 3, 0);
-    lv_obj_set_style_border_color(msgbox, lv_palette_main(LV_PALETTE_RED), 0);
+    lv_obj_set_style_text_color(lv_msgbox_get_title(msgbox), lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_set_style_text_color(lv_msgbox_get_text(msgbox), lv_color_hex(TEXT_COLOR_DIM), 0);
+    lv_obj_set_style_border_width(msgbox, 0, 0);
 
     return msgbox;
 }
@@ -144,6 +248,16 @@ lv_obj_t *create_info_item(lv_obj_t *parent, const char *name, int col, int row,
     return label;
 }
 
+static void create_slider_style(lv_obj_t *slider) {
+    lv_obj_remove_style_all(slider);
+    lv_obj_add_style(slider, &style_silder_main, LV_PART_MAIN);
+    lv_obj_add_style(slider, &style_slider_main_row, LV_PART_MAIN | STATE_ROW);
+    lv_obj_add_style(slider, &style_slider_main_edit, LV_PART_MAIN | STATE_EDIT);
+    lv_obj_add_style(slider, &style_silder_indicator, LV_PART_INDICATOR);
+    lv_obj_add_style(slider, &style_slider_indicator_row, LV_PART_INDICATOR | STATE_ROW);
+    lv_obj_add_style(slider, &style_slider_disabled, LV_PART_INDICATOR | STATE_DISABLED);
+}
+
 void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, const char *name, int range, int default_value, int row, const lv_font_t *font) {
     slider_group->name = lv_label_create(parent);
     lv_label_set_text(slider_group->name, name);
@@ -158,21 +272,8 @@ void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, 
 
     slider_group->slider = lv_slider_create(parent);
 
-    lv_obj_remove_style_all(slider_group->slider);
-    lv_obj_add_style(slider_group->slider, &style_silder_main, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_MAIN | STATE_DISABLED);
-
-    lv_obj_add_style(slider_group->slider, &style_silder_indicator, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_INDICATOR | STATE_DISABLED);
-    lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_INDICATOR | LV_STATE_PRESSED);
-
-    lv_obj_set_style_bg_opa(slider_group->slider, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_ver(slider_group->slider, 10, LV_PART_KNOB);
-    lv_obj_set_style_pad_hor(slider_group->slider, 2, LV_PART_KNOB);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_KNOB | STATE_DISABLED);
-    lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_KNOB | LV_STATE_PRESSED);
-
-    lv_obj_set_size(slider_group->slider, 0, 2);
+    create_slider_style(slider_group->slider);
+    lv_obj_set_size(slider_group->slider, 0, UI_SLIDER_COMPACT);
     lv_slider_set_range(slider_group->slider, 0, range);
     lv_slider_set_value(slider_group->slider, default_value, LV_ANIM_OFF);
     lv_obj_set_grid_cell(slider_group->slider, LV_GRID_ALIGN_STRETCH, 2, 2,
@@ -208,18 +309,7 @@ void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const ch
 
     slider_group->slider = lv_slider_create(parent);
 
-    lv_obj_remove_style_all(slider_group->slider);
-    lv_obj_add_style(slider_group->slider, &style_silder_main, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_MAIN | STATE_DISABLED);
-
-    lv_obj_add_style(slider_group->slider, &style_silder_indicator, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_INDICATOR | STATE_DISABLED);
-    lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_INDICATOR | LV_STATE_PRESSED);
-
-    lv_obj_add_style(slider_group->slider, &style_silder_knob, LV_PART_KNOB);
-    lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_KNOB | STATE_DISABLED);
-    lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_KNOB | LV_STATE_PRESSED);
-
+    create_slider_style(slider_group->slider);
     lv_obj_set_size(slider_group->slider, UI_PAGE_SLIDER_RANGE_SIZE);
     lv_slider_set_range(slider_group->slider, 0, range);
     lv_slider_set_value(slider_group->slider, default_value, LV_ANIM_OFF);
@@ -232,11 +322,12 @@ void create_slider_item(slider_group_t *slider_group, lv_obj_t *parent, const ch
     snprintf(buf, sizeof(buf), "%d", default_value);
     lv_label_set_text(slider_group->label, buf);
     lv_obj_set_style_text_font(slider_group->label, UI_PAGE_TEXT_FONT, 0);
-    lv_obj_set_style_text_align(slider_group->label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_align(slider_group->label, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_pad_right(slider_group->label, UI_ROW_PAD, 0);
     lv_obj_set_style_pad_top(slider_group->label, UI_PAGE_TEXT_PAD, 0);
     lv_label_set_long_mode(slider_group->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_size(slider_group->label, UI_PAGE_SLIDER_GROUP_SIZE);
-    lv_obj_set_grid_cell(slider_group->label, LV_GRID_ALIGN_START, 5, 1,
+    lv_obj_set_grid_cell(slider_group->label, LV_GRID_ALIGN_END, 5, 1,
                          LV_GRID_ALIGN_CENTER, row, 1);
     lv_obj_set_style_text_color(slider_group->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_text_color(slider_group->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
@@ -259,7 +350,7 @@ void create_btn_item(lv_obj_t *parent, const char *name, int col, int row) {
 
     lv_obj_set_style_text_font(btn, UI_PAGE_TEXT_FONT, 0);
     lv_obj_set_style_text_align(btn, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_bg_color(btn, lv_color_make(19, 19, 19), 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(UI_COLOR_BG), 0);
     lv_obj_set_style_bg_color(btn, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
     lv_obj_set_style_bg_opa(btn, 0x0, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
@@ -269,68 +360,79 @@ void create_btn_item(lv_obj_t *parent, const char *name, int col, int row) {
                          LV_GRID_ALIGN_CENTER, row, 1);
 }
 
-lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, int row, int width, int height, int col_span, int pad_top, lv_grid_align_t column_align, const lv_font_t *font) {
+lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, int row, int width, int height, int col_span, lv_grid_align_t column_align, const lv_font_t *font) {
 
     lv_obj_t *obj = lv_dropdown_create(parent);
     lv_dropdown_set_options(obj, options);
     lv_obj_set_style_text_font(obj, font, 0);
-    lv_obj_set_style_shadow_width(obj, 0, 0);
-    lv_obj_set_style_pad_top(obj, pad_top, 0);
+    lv_obj_set_style_pad_top(obj, (height - lv_font_get_line_height(font)) / 2, 0);
+    lv_obj_set_style_pad_hor(obj, UI_OPTION_PAD, 0);
     lv_obj_set_size(obj, width, height);
     lv_obj_set_style_text_color(obj, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_bg_color(obj, lv_color_hex(0x606060), 0); // bg color
-    // lv_obj_set_style_border_width(obj, 2, 0);
-    lv_obj_set_style_border_color(obj, lv_color_hex(0x606060), 0);
-#endif
+    lv_obj_add_style(obj, &style_dropdown_base, LV_PART_MAIN);
+    lv_obj_add_style(obj, &style_dropdown_row, LV_PART_MAIN | STATE_ROW);
+
+    lv_obj_t *list = lv_dropdown_get_list(obj);
+    lv_obj_set_style_text_font(list, font, 0);
+    lv_obj_add_style(list, &style_dropdown_list, LV_PART_MAIN);
+    lv_obj_add_style(list, &style_dropdown_list_current, LV_PART_SELECTED | LV_STATE_CHECKED);
+
     lv_obj_set_grid_cell(obj, column_align, col, col_span, LV_GRID_ALIGN_CENTER, row, 1);
 
     return obj;
 }
 
-static lv_coord_t col_dsc[] = {40, 150, LV_GRID_TEMPLATE_LAST};
-static lv_coord_t row_dsc[] = {60, LV_GRID_TEMPLATE_LAST};
+static lv_obj_t *create_option_box(lv_obj_t *parent, lv_flex_flow_t flow) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(box, flow);
+    lv_obj_set_style_pad_column(box, UI_OPTION_GAP, 0);
+    lv_obj_set_style_pad_row(box, UI_ROW_PAD - UI_OPTION_PAD, 0);
+    return box;
+}
 
-static void create_btn_with_arrow(lv_obj_t *parent, btn_with_arr_t *btn_a, const char *name, int row, int col) {
-    btn_a->container = lv_obj_create(parent);
-    lv_obj_set_size(btn_a->container, UI_PAGE_ARROW_SIZE);
-    lv_obj_set_pos(btn_a->container, 0, 0);
-    lv_obj_set_layout(btn_a->container, LV_LAYOUT_GRID);
-    lv_obj_clear_flag(btn_a->container, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_style(btn_a->container, &style_context, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(btn_a->container, 0x0, 0);
-    lv_obj_set_style_grid_column_dsc_array(btn_a->container, col_dsc, 0);
-    lv_obj_set_style_grid_row_dsc_array(btn_a->container, row_dsc, 0);
-    lv_obj_set_grid_cell(btn_a->container, LV_GRID_ALIGN_START, col, 1,
-                         LV_GRID_ALIGN_CENTER, row, 1);
+// A container for the choices of a setting, at the right end of the row
+static lv_obj_t *create_option_list(lv_obj_t *parent, int row, int row_span) {
+    lv_obj_t *list = create_option_box(parent, row_span > 1 ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_right(list, UI_ROW_PAD - UI_OPTION_PAD, 0);
+    lv_obj_set_grid_cell(list, LV_GRID_ALIGN_END, 2, 4,
+                         LV_GRID_ALIGN_CENTER, row, row_span);
+    return list;
+}
 
-    btn_a->arrow = lv_img_create(btn_a->container);
-    lv_img_set_src(btn_a->arrow, &img_arrow1);
-    lv_obj_add_flag(btn_a->arrow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_grid_cell(btn_a->arrow, LV_GRID_ALIGN_END, 0, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
+static void create_option(lv_obj_t *list, option_btn_t *option, const char *name, int height, const lv_font_t *font) {
+    lv_obj_t *btn = lv_obj_create(list);
+    lv_obj_remove_style_all(btn);
+    lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(btn, LV_SIZE_CONTENT, height);
+    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(btn, UI_OPTION_PAD, 0);
+    lv_obj_set_style_pad_column(btn, UI_OPTION_GAP * 2, 0);
+    lv_obj_set_style_text_font(btn, font, 0);
+    lv_obj_add_style(btn, &style_option, 0);
+    lv_obj_add_style(btn, &style_option_current, LV_STATE_CHECKED);
+    lv_obj_add_style(btn, &style_option_disabled, STATE_DISABLED);
+    lv_obj_add_style(btn, &style_option_row, STATE_ROW);
+    lv_obj_add_style(btn, &style_option_row_current, STATE_ROW | LV_STATE_CHECKED);
 
-    btn_a->btn = lv_btn_create(btn_a->container);
-    btn_a->label = lv_label_create(btn_a->btn);
-    lv_label_set_text(btn_a->label, name);
-    lv_obj_set_style_text_align(btn_a->label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(btn_a->btn, UI_PAGE_TEXT_FONT, 0);
-    lv_obj_set_style_text_align(btn_a->btn, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_bg_color(btn_a->btn, lv_color_make(19, 19, 19), 0);
-    lv_obj_set_style_bg_opa(btn_a->btn, 0x0, 0);
-    lv_obj_set_style_shadow_width(btn_a->btn, 0, 0);
-    lv_obj_set_style_pad_top(btn_a->btn, UI_PAGE_TEXT_PAD, 0);
-    lv_obj_set_size(btn_a->btn, UI_PAGE_ARROW_GROUP_SIZE);
-    lv_obj_set_grid_cell(btn_a->btn, LV_GRID_ALIGN_START, 1, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-    lv_obj_set_style_text_color(btn_a->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_text_color(btn_a->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
-    lv_obj_set_style_pad_column(btn_a->container, 0, 0);
+    option->btn = btn;
+    option->label = lv_label_create(btn);
+    lv_label_set_text(option->label, name);
+}
 
-#ifdef HDZBOXPRO
-    lv_obj_set_style_translate_y(btn_a->arrow, -10, LV_PART_MAIN);
-    lv_obj_set_style_translate_y(btn_a->btn, -10, LV_PART_MAIN);
-#endif
+// Puts a dot of the given color in front of one of the choices.
+void btn_group_set_dot(btn_group_t *btn_group, int index, lv_color_t color) {
+    lv_obj_t *dot = lv_obj_create(btn_group->btn_a[index].btn);
+    lv_obj_remove_style_all(dot);
+    lv_obj_set_size(dot, UI_OPTION_DOT_SIZE, UI_OPTION_DOT_SIZE);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, color, 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_move_to_index(dot, 0);
 }
 
 void btn_group_set_sel(btn_group_t *btn_group, int sel) {
@@ -338,9 +440,9 @@ void btn_group_set_sel(btn_group_t *btn_group, int sel) {
     for (int i = 0; i < btn_group->valid; i++) {
         if (i == sel) {
             btn_group->current = sel;
-            lv_obj_clear_flag(btn_group->btn_a[i].arrow, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_state(btn_group->btn_a[i].btn, LV_STATE_CHECKED);
         } else {
-            lv_obj_add_flag(btn_group->btn_a[i].arrow, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_state(btn_group->btn_a[i].btn, LV_STATE_CHECKED);
         }
     }
 }
@@ -361,83 +463,33 @@ void btn_group_toggle_sel(btn_group_t *btn_group) {
     btn_group_set_sel(btn_group, sel);
 }
 
-static void create_btn_with_arrow_compact(lv_obj_t *parent, btn_with_arr_t *btn_a, const char *name, int row, int col, int height, int arrow_scale_percent, const lv_font_t *font) {
-    uint16_t zoom_factor = (arrow_scale_percent * 256) / 100;
-
-    btn_a->container = lv_obj_create(parent);
-    lv_obj_set_size(btn_a->container, UI_PAGE_ARROW_COMPACT_SIZE, height);
-    lv_obj_set_pos(btn_a->container, 0, 0);
-    lv_obj_set_layout(btn_a->container, LV_LAYOUT_GRID);
-    lv_obj_clear_flag(btn_a->container, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_style(btn_a->container, &style_context, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(btn_a->container, 0x0, 0);
-    lv_obj_set_style_grid_column_dsc_array(btn_a->container, col_dsc, 0);
-    lv_obj_set_style_grid_row_dsc_array(btn_a->container, row_dsc, 0);
-    lv_obj_set_grid_cell(btn_a->container, LV_GRID_ALIGN_START, col, 1,
-                         LV_GRID_ALIGN_CENTER, row, 1);
-
-    btn_a->arrow = lv_img_create(btn_a->container);
-    lv_img_set_src(btn_a->arrow, &img_arrow1);
-    lv_img_set_zoom(btn_a->arrow, zoom_factor);
-
-    lv_obj_set_style_pad_top(btn_a->arrow, 0, 0);
-    lv_obj_set_style_pad_bottom(btn_a->arrow, height >> 1, 0);
-
-    lv_obj_add_flag(btn_a->arrow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_grid_cell(btn_a->arrow, LV_GRID_ALIGN_END, 0, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    btn_a->btn = lv_btn_create(btn_a->container);
-    btn_a->label = lv_label_create(btn_a->btn);
-    lv_label_set_text(btn_a->label, name);
-    lv_obj_set_style_text_align(btn_a->label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_font(btn_a->btn, font, 0);
-    lv_obj_set_style_text_align(btn_a->btn, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_bg_color(btn_a->btn, lv_color_make(19, 19, 19), 0);
-    lv_obj_set_style_bg_opa(btn_a->btn, 0x0, 0);
-    lv_obj_set_style_shadow_width(btn_a->btn, 0, 0);
-    lv_obj_set_style_text_color(btn_a->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
-
-    lv_obj_set_style_pad_top(btn_a->btn, 0, 0);
-    lv_obj_set_style_pad_bottom(btn_a->btn, 0, 0);
-
-    lv_obj_set_size(btn_a->btn, UI_PAGE_ARROW_COMPACT_GROUP_SIZE, height);
-    lv_obj_set_grid_cell(btn_a->btn, LV_GRID_ALIGN_START, 1, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    lv_obj_set_style_pad_column(btn_a->container, 0, 0);
-}
-
-void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1, const char *name2, const char *name3, int row, int height, int arrow_scale_percent, const lv_font_t *font) {
-    if (count > 3)
+void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1, const char *name2, const char *name3, int row, int height, const lv_font_t *font) {
+    if (count > 4)
         return;
     btn_group->valid = count;
     btn_group->current = 0;
 
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, name);
-    lv_obj_set_style_text_font(label, font, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(label, 10, 0);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(label, UI_PAGE_BUTTON_COMPACT_SIZE, height);
-    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, 1, 1,
+    btn_group->label = lv_label_create(parent);
+    lv_label_set_text(btn_group->label, name);
+    lv_obj_set_style_text_font(btn_group->label, font, 0);
+    lv_obj_set_style_text_align(btn_group->label, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_pad_top(btn_group->label, 10, 0);
+    lv_label_set_long_mode(btn_group->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_size(btn_group->label, UI_PAGE_BUTTON_COMPACT_SIZE, height);
+    lv_obj_set_grid_cell(btn_group->label, LV_GRID_ALIGN_START, 1, 1,
                          LV_GRID_ALIGN_CENTER, row, 1);
 
-    create_btn_with_arrow_compact(parent, &btn_group->btn_a[0], name0, row, 2, height, arrow_scale_percent, font);
-    if (count >= 2) {
-        create_btn_with_arrow_compact(parent, &btn_group->btn_a[1], name1, row, 3, height, arrow_scale_percent, font);
-    }
-
-    if (count >= 3) {
-        create_btn_with_arrow_compact(parent, &btn_group->btn_a[2], name2, row, 4, height, arrow_scale_percent, font);
+    const char *names[] = {name0, name1, name2, name3};
+    lv_obj_t *list = create_option_list(parent, row, 1);
+    for (int i = 0; i < count; i++) {
+        create_option(list, &btn_group->btn_a[i], names[i], lv_font_get_line_height(font) + 8, font);
     }
 
     btn_group_set_sel(btn_group, 0);
 }
 
 void create_btn_group_item(btn_group_t *btn_group, lv_obj_t *parent, int count, const char *name, const char *name0, const char *name1, const char *name2, const char *name3, int row) {
-    if (count > 3)
+    if (count > 4)
         return;
     btn_group->valid = count;
     btn_group->current = 0;
@@ -454,13 +506,10 @@ void create_btn_group_item(btn_group_t *btn_group, lv_obj_t *parent, int count, 
     lv_obj_set_style_text_color(btn_group->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_text_color(btn_group->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
 
-    create_btn_with_arrow(parent, &btn_group->btn_a[0], name0, row, 2);
-    if (count >= 2) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[1], name1, row, 3);
-    }
-
-    if (count >= 3) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[2], name2, row, 4);
+    const char *names[] = {name0, name1, name2, name3};
+    lv_obj_t *list = create_option_list(parent, row, 1);
+    for (int i = 0; i < count; i++) {
+        create_option(list, &btn_group->btn_a[i], names[i], UI_OPTION_HEIGHT, UI_PAGE_TEXT_FONT);
     }
 
     btn_group_set_sel(btn_group, 0);
@@ -473,37 +522,27 @@ void create_btn_group_item2(btn_group_t *btn_group, lv_obj_t *parent, int count,
     btn_group->valid = count;
     btn_group->current = 0;
 
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text(label, name);
-    lv_obj_set_style_text_font(label, UI_PAGE_TEXT_FONT, 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(label, UI_PAGE_TEXT_PAD, 0);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
-    lv_obj_set_size(label, UI_PAGE_TEXT_SIZE);
-    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, 1, 2,
+    btn_group->label = lv_label_create(parent);
+    lv_label_set_text(btn_group->label, name);
+    lv_obj_set_style_text_font(btn_group->label, UI_PAGE_TEXT_FONT, 0);
+    lv_obj_set_style_text_align(btn_group->label, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_pad_top(btn_group->label, UI_PAGE_TEXT_PAD, 0);
+    lv_label_set_long_mode(btn_group->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_size(btn_group->label, UI_PAGE_TEXT_SIZE);
+    lv_obj_set_grid_cell(btn_group->label, LV_GRID_ALIGN_START, 1, 2,
                          LV_GRID_ALIGN_CENTER, row, 1);
-    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
+    lv_obj_set_style_text_color(btn_group->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_set_style_text_color(btn_group->label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
 
-    create_btn_with_arrow(parent, &btn_group->btn_a[0], name0, row, 2);
-    if (count >= 2) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[1], name1, row, 3);
-    }
-
-    if (count >= 3) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[2], name2, row, 4);
-    }
-
-    if (count >= 4) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[3], name3, row + 1, 2);
-    }
-
-    if (count >= 5) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[4], name4, row + 1, 3);
-    }
-
-    if (count == 6) {
-        create_btn_with_arrow(parent, &btn_group->btn_a[5], name5, row + 1, 4);
+    // Up to three choices per line, over two rows
+    const char *names[] = {name0, name1, name2, name3, name4, name5};
+    lv_obj_t *list = create_option_list(parent, row, 2);
+    lv_obj_t *line = NULL;
+    for (int i = 0; i < count; i++) {
+        if (i % 3 == 0) {
+            line = create_option_box(list, LV_FLEX_FLOW_ROW);
+        }
+        create_option(line, &btn_group->btn_a[i], names[i], UI_OPTION_HEIGHT, UI_PAGE_TEXT_FONT);
     }
 
     btn_group_set_sel(btn_group, 0);
@@ -536,20 +575,15 @@ void slider_enable(slider_group_t *slider_group, bool enable) {
 void btn_group_show(btn_group_t *btn_group, bool visible) {
     for (int i = 0; i < btn_group->valid; ++i) {
         if (visible) {
-            lv_obj_clear_flag(btn_group->btn_a[i].label, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(btn_group->btn_a[i].btn, LV_OBJ_FLAG_HIDDEN);
         } else {
-            lv_obj_add_flag(btn_group->btn_a[i].label, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(btn_group->btn_a[i].btn, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
-    int sel = btn_group_get_sel(btn_group);
     if (visible) {
-        lv_obj_clear_flag(btn_group->btn_a[sel].arrow, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(btn_group->btn_a[sel].label, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(btn_group->label, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_add_flag(btn_group->btn_a[sel].arrow, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(btn_group->btn_a[sel].label, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(btn_group->label, LV_OBJ_FLAG_HIDDEN);
     }
 }
@@ -557,18 +591,15 @@ void btn_group_show(btn_group_t *btn_group, bool visible) {
 void btn_group_enable(btn_group_t *btn_group, bool enable) {
     for (int i = 0; i < btn_group->valid; ++i) {
         if (enable) {
-            lv_obj_clear_state(btn_group->btn_a[i].label, STATE_DISABLED);
+            lv_obj_clear_state(btn_group->btn_a[i].btn, STATE_DISABLED);
         } else {
-            lv_obj_add_state(btn_group->btn_a[i].label, STATE_DISABLED);
+            lv_obj_add_state(btn_group->btn_a[i].btn, STATE_DISABLED);
         }
     }
 
-    const int sel = btn_group_get_sel(btn_group);
     if (enable) {
         lv_obj_clear_state(btn_group->label, STATE_DISABLED);
-        lv_obj_clear_flag(btn_group->btn_a[sel].arrow, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_state(btn_group->label, STATE_DISABLED);
-        lv_obj_add_flag(btn_group->btn_a[sel].arrow, LV_OBJ_FLAG_HIDDEN);
     }
 }

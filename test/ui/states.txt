@@ -1,0 +1,45 @@
+# Rows that are being adjusted, are waiting for confirmation or have a list open
+up 4
+click
+up 2
+click
+up 2
+shot power-slider-edit
+click
+press
+down 7
+click
+click
+shot input-list
+click
+press
+down
+click
+click
+shot clock-list
+click
+up 7
+click
+shot clock-confirm
+press
+down 2
+click
+up
+click
+shot firmware-reset-confirm
+up
+click
+wait 500
+shot firmware-picker
+up
+shot firmware-picker-row2
+up
+click
+press
+down
+click
+up
+click
+shot storage-format-confirm
+up
+shot storage-cancelled

@@ -133,9 +133,9 @@ static void page_storage_cancel() {
     page_storage.confirm_format = 0;
     page_storage.confirm_repair = 0;
     page_storage.confirm_clear = 0;
-    lv_label_set_text(page_storage.format_sd, _lang("Format SD Card"));
-    lv_label_set_text(page_storage.repair_sd, _lang("Repair SD Card"));
-    lv_label_set_text(page_storage.clear_dvr, _lang("Clear DVR Folder"));
+    row_set_message(page_storage.format_sd, ROW_TONE_NONE, _lang("Format SD Card"));
+    row_set_message(page_storage.repair_sd, ROW_TONE_NONE, _lang("Repair SD Card"));
+    row_set_message(page_storage.clear_dvr, ROW_TONE_NONE, _lang("Clear DVR Folder"));
 }
 
 /**
@@ -501,12 +501,12 @@ static void page_storage_on_click(uint8_t key, int sel) {
                 page_storage.confirm_format = 2;
                 page_storage_format_sd_timer = lv_timer_create(page_storage_format_sd_timer_cb, 1000, NULL);
                 lv_timer_set_repeat_count(page_storage_format_sd_timer, 1);
-                snprintf(buf, sizeof(buf), "%s #FF0000 %s...#", _lang("Format SD Card"), _lang("Formatting"));
-                lv_label_set_text(page_storage.format_sd, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Format SD Card"), _lang("Formatting"));
+                row_set_message(page_storage.format_sd, ROW_TONE_WARN, buf);
             } else {
                 page_storage.confirm_format = 1;
-                snprintf(buf, sizeof(buf), "%s #FFFF00 %s...#", _lang("Format SD Card"), _lang("Click to confirm or Scroll to cancel"));
-                lv_label_set_text(page_storage.format_sd, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Format SD Card"), _lang("Click to confirm or Scroll to cancel"));
+                row_set_message(page_storage.format_sd, ROW_TONE_CONFIRM, buf);
             }
         }
         break;
@@ -516,13 +516,13 @@ static void page_storage_on_click(uint8_t key, int sel) {
                 page_storage.confirm_repair = 2;
                 page_storage_repair_sd_timer = lv_timer_create(page_storage_repair_sd_timer_cb, 1000, NULL);
                 lv_timer_set_repeat_count(page_storage_repair_sd_timer, 1);
-                snprintf(buf, sizeof(buf), "%s #FF0000 %s...#", _lang("Repair SD Card"), _lang("Repairing"));
-                lv_label_set_text(page_storage.repair_sd, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Repair SD Card"), _lang("Repairing"));
+                row_set_message(page_storage.repair_sd, ROW_TONE_WARN, buf);
 
             } else {
                 page_storage.confirm_repair = 1;
-                snprintf(buf, sizeof(buf), "%s #FFFF00 %s...#", _lang("Repair SD Card"), _lang("Click to confirm or Scroll to cancel"));
-                lv_label_set_text(page_storage.repair_sd, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Repair SD Card"), _lang("Click to confirm or Scroll to cancel"));
+                row_set_message(page_storage.repair_sd, ROW_TONE_CONFIRM, buf);
             }
         }
         break;
@@ -530,22 +530,22 @@ static void page_storage_on_click(uint8_t key, int sel) {
         if (!page_storage.disable_controls) {
             if (page_storage.confirm_clear) {
                 page_storage.confirm_clear = 2;
-                snprintf(buf, sizeof(buf), "%s #FF0000 %s...#", _lang("Clear DVR Folder"), _lang("Removing"));
-                lv_label_set_text(page_storage.clear_dvr, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Clear DVR Folder"), _lang("Removing"));
+                row_set_message(page_storage.clear_dvr, ROW_TONE_WARN, buf);
                 lv_timer_handler();
                 LOGI("Clear dvr folder");
                 char buf[256];
                 snprintf(buf, sizeof(buf), "rm -rf %s%s/*", REC_diskPATH, REC_packPATH);
                 system_exec(buf);
-                snprintf(buf, sizeof(buf), "%s #FFFF00 %s#", _lang("Clear DVR Folder"), _lang("Done"));
-                lv_label_set_text(page_storage.clear_dvr, buf);
+                snprintf(buf, sizeof(buf), "%s: %s", _lang("Clear DVR Folder"), _lang("Done"));
+                row_set_message(page_storage.clear_dvr, ROW_TONE_SUCCESS, buf);
                 LOGI("Clear done");
                 page_storage.confirm_clear = 3;
                 g_sdcard_det_req = 1;
             } else {
                 page_storage.confirm_clear = 1;
-                snprintf(buf, sizeof(buf), "%s #FF0000 %s...#", _lang("Clear DVR Folder"), _lang("Click to confirm or Scroll to cancel"));
-                lv_label_set_text(page_storage.clear_dvr, buf);
+                snprintf(buf, sizeof(buf), "%s: %s...", _lang("Clear DVR Folder"), _lang("Click to confirm or Scroll to cancel"));
+                row_set_message(page_storage.clear_dvr, ROW_TONE_CONFIRM, buf);
             }
         }
         break;

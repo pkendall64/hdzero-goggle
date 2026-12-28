@@ -197,17 +197,17 @@ static void fans_speed_dec(void) {
 }
 
 static void page_fans_exit_slider() {
-    lv_obj_t *slider;
+    slider_group_t *slider;
     if (fans_mode == FANS_MODE_TOP) {
-        slider = slider_group[0].slider;
+        slider = &slider_group[0];
     } else if (fans_mode == FANS_MODE_SIDE) {
-        slider = slider_group[1].slider;
+        slider = &slider_group[1];
     } else {
         return;
     }
 
     app_state_push(APP_STATE_SUBMENU);
-    lv_obj_add_style(slider, &style_silder_main, LV_PART_MAIN);
+    slider_set_editing(slider, false);
     fans_mode = FANS_MODE_NO_FAN;
 }
 
@@ -230,7 +230,7 @@ static void page_fans_mode_on_roller(uint8_t key) {
 }
 
 static void page_fans_mode_on_click(uint8_t key, int sel) {
-    lv_obj_t *slider = slider_group[0].slider;
+    slider_group_t *slider = &slider_group[0];
 
     if (sel == 0) {
         btn_group_toggle_sel(&btn_group_fans);
@@ -239,11 +239,11 @@ static void page_fans_mode_on_click(uint8_t key, int sel) {
         update_visibility();
         return;
     } else if (sel == 1) {
-        slider = slider_group[0].slider;
+        slider = &slider_group[0];
         fans_mode = FANS_MODE_TOP;
     } else if (sel == 2) {
 #if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
-        slider = slider_group[1].slider;
+        slider = &slider_group[1];
         fans_mode = FANS_MODE_SIDE;
 #endif
     } else {
@@ -254,7 +254,7 @@ static void page_fans_mode_on_click(uint8_t key, int sel) {
         page_fans_exit_slider();
     } else {
         app_state_push(APP_STATE_SUBMENU_ITEM_FOCUSED);
-        lv_obj_add_style(slider, &style_silder_select, LV_PART_MAIN);
+        slider_set_editing(slider, true);
     }
 }
 
