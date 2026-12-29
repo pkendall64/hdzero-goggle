@@ -5,6 +5,7 @@
 const lv_style_prop_t props[] = {LV_STYLE_BG_COLOR, 0};
 lv_style_transition_dsc_t transition_dsc;
 
+lv_style_t style_panel;
 lv_style_t style_rootmenu;
 lv_style_t style_submenu;
 lv_style_t style_highlight_bg;
@@ -69,7 +70,21 @@ void style_set_highlight(int highlight) {
     lv_obj_report_style_change(NULL);
 }
 
+// Lets a picture behind the panels shine through
+void style_set_panel_over_image(void) {
+    lv_style_set_bg_opa(&style_panel, UI_PANEL_IMAGE_OPA);
+    lv_style_set_border_color(&style_panel, lv_color_hex(TEXT_COLOR_DISABLE));
+    lv_obj_report_style_change(&style_panel);
+}
+
 int style_init(void) {
+    lv_style_init(&style_panel);
+    lv_style_set_bg_color(&style_panel, lv_color_hex(UI_COLOR_FLOAT));
+    lv_style_set_bg_opa(&style_panel, LV_OPA_COVER);
+    lv_style_set_border_color(&style_panel, lv_color_hex(UI_COLOR_FLOAT_BORDER));
+    lv_style_set_border_width(&style_panel, UI_PANEL_BORDER);
+    lv_style_set_radius(&style_panel, UI_PANEL_RADIUS);
+
     lv_style_reset(&style_rootmenu);
     lv_style_init(&style_rootmenu);
     lv_style_set_bg_color(&style_rootmenu, lv_color_hex(UI_COLOR_BG));
@@ -84,7 +99,7 @@ int style_init(void) {
 
     lv_style_reset(&style_submenu);
     lv_style_init(&style_submenu);
-    lv_style_set_bg_color(&style_submenu, lv_color_hex(UI_COLOR_BG));
+    lv_style_set_bg_opa(&style_submenu, LV_OPA_TRANSP);
     lv_style_set_border_width(&style_submenu, 0);
     lv_style_set_text_color(&style_submenu, lv_color_hex(TEXT_COLOR_DEFAULT));
     lv_style_set_pad_top(&style_submenu, UI_STYLE_SUBMENU_PAD_TOP);
@@ -109,7 +124,7 @@ int style_init(void) {
     lv_style_init(&style_context);
     //    lv_style_set_border_color(&style_context, lv_palette_main(LV_PALETTE_GREEN));
     lv_style_set_border_width(&style_context, 0);
-    lv_style_set_bg_color(&style_context, lv_color_hex(UI_COLOR_BG));
+    lv_style_set_bg_opa(&style_context, LV_OPA_TRANSP);
     lv_style_set_text_color(&style_context, lv_color_hex(TEXT_COLOR_DEFAULT));
     lv_style_set_pad_top(&style_context, 0);
     lv_style_set_pad_bottom(&style_context, 0);
@@ -119,6 +134,7 @@ int style_init(void) {
 
     lv_style_reset(&style_subpage);
     lv_style_init(&style_subpage);
+    lv_style_set_bg_opa(&style_subpage, LV_OPA_TRANSP);
     lv_style_set_border_color(&style_subpage, lv_palette_main(LV_PALETTE_GREEN));
     lv_style_set_pad_top(&style_subpage, 0);
     lv_style_set_pad_bottom(&style_subpage, 0);

@@ -234,7 +234,8 @@ lv_obj_t *create_label_item(lv_obj_t *parent, const char *name, int col, int row
     lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
     lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
 
-    lv_obj_set_grid_cell(label, LV_GRID_ALIGN_START, col, cols,
+    // Names fill their column
+    lv_obj_set_grid_cell(label, col == 1 ? LV_GRID_ALIGN_STRETCH : LV_GRID_ALIGN_START, col, cols,
                          LV_GRID_ALIGN_CENTER, row, 1);
     return label;
 }

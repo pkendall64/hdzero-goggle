@@ -160,12 +160,12 @@ void page_scannow_set_channel_label(void) {
 static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(page, UI_PAGE_VIEW_SIZE);
+    lv_obj_set_size(page, UI_PAGE_WIDTH, UI_PAGE_HEIGHT);
     lv_obj_add_style(page, &style_subpage, LV_PART_MAIN);
 
     lv_obj_t *section = lv_menu_section_create(page);
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
-    lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
+    lv_obj_set_size(section, lv_pct(100), UI_PAGE_HEIGHT);
 
     label = create_page_aside(create_page_title(section, "Scan Now"));
     lv_label_set_text(label, _lang("Scan Ready"));
@@ -173,7 +173,7 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_t *chart = lv_obj_create(section);
     lv_obj_remove_style_all(chart);
     lv_obj_clear_flag(chart, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(chart, UI_SCANNOW_CHART_SIZE);
+    lv_obj_set_size(chart, lv_pct(100), UI_SCANNOW_CHART_HEIGHT);
     lv_obj_set_flex_flow(chart, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(chart, UI_SCANNOW_CHART_GAP, 0);
 

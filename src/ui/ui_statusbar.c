@@ -140,6 +140,8 @@ static void get_source_text(char *buf, int size) {
 int statusbar_init(void) {
     lv_obj_t *bar = create_box(lv_scr_act(), UI_STATUS_BAR_SIZE);
     lv_obj_set_pos(bar, UI_STATUS_BAR_POSITION);
+    lv_obj_add_style(bar, &style_panel, 0);
+    lv_obj_set_style_pad_hor(bar, UI_PANEL_PAD - UI_PANEL_BORDER, 0);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 

@@ -14,12 +14,12 @@ lv_obj_t *page_sleep_create(lv_obj_t *parent, panel_arr_t *arr) {
     char buf[128];
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(page, UI_PAGE_VIEW_SIZE);
+    lv_obj_set_size(page, UI_PAGE_WIDTH, UI_PAGE_HEIGHT);
     lv_obj_add_style(page, &style_subpage, LV_PART_MAIN);
 
     lv_obj_t *section = lv_menu_section_create(page);
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
-    lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
+    lv_obj_set_size(section, lv_pct(100), UI_PAGE_HEIGHT);
 
     create_page_title(section, "Sleep");
 

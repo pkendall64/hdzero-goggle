@@ -9,7 +9,7 @@ extern "C" {
 #include "ui/ui_main_menu.h"
 
 #define ITEMS_LAYOUT_ROWS 3
-#define ITEMS_LAYOUT_COLS 3
+#define ITEMS_LAYOUT_COLS 4
 #define ITEMS_LAYOUT_CNT  (ITEMS_LAYOUT_ROWS * ITEMS_LAYOUT_COLS)
 
 #define ITEM_STATE_INVISIBLE 0

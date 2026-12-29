@@ -15,6 +15,7 @@ enum KB_STYLE {
     KB_STYLE_COUNT
 };
 
+extern lv_style_t style_panel; // floating panel of the menu
 extern lv_style_t style_rootmenu;
 extern lv_style_t style_submenu;
 extern lv_style_t style_highlight_bg;
@@ -46,6 +47,7 @@ extern lv_style_t style_keyboard[KB_STYLE_COUNT];
 extern lv_style_t style_pb, style_pb_dark;
 
 int style_init(void);
+void style_set_panel_over_image(void);
 
 // The highlight color marks the current value, and a row that is being edited.
 void style_set_highlight(int highlight);

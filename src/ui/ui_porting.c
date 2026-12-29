@@ -8,6 +8,7 @@
 #include "../core/settings.h"
 #include "fbtools.h"
 #include "lvgl/lvgl.h"
+#include "ui/ui_draw.h"
 
 #ifdef EMULATOR_BUILD
 #include "SDLaccess.h"
@@ -161,6 +162,8 @@ int lvgl_init_porting() {
 #endif
 
     disp_drv.full_refresh = 1;
+    disp_drv.draw_ctx_init = ui_draw_init_ctx;
+    disp_drv.draw_ctx_deinit = ui_draw_init_ctx; // as LVGL does, there is nothing to free
     disp_drv.flush_cb = hdz_disp_flush;
     disp_drv.draw_buf = &draw_buf;
     disp_drv.hor_res = DRAW_HOR_RES_FHD;
