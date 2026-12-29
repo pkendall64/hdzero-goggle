@@ -22,6 +22,7 @@
 #include "core/dvr.h"
 #include "core/elrs.h"
 #include "core/msp_displayport.h"
+#include "core/osd_font.h"
 #include "core/settings.h"
 #include "driver/dm5680.h"
 #include "driver/fans.h"
@@ -38,23 +39,24 @@
 #include "ui/ui_porting.h"
 #include "ui/ui_style.h"
 
+extern const lv_font_t conthrax_18;
 extern const lv_font_t conthrax_26;
+extern const lv_font_t robotomono_18;
 extern const lv_font_t robotomono_26;
 
-typedef enum {
-    FC_VARIANT_UNKNOWN = 0,
-    FC_VARIANT_ARDU,
-    FC_VARIANT_BTFL,
-    FC_VARIANT_EMUF,
-    FC_VARIANT_INAV,
-    FC_VARIANT_QUIC
-} fc_variant_t;
+// Font of the text, chosen to match the font of the flight controller
+typedef struct {
+    const lv_font_t *font;
+    bool from_glyphs;      // make it from the glyphs of the flight controller, like font
+    volatile bool changed; // the glyphs were loaded, the labels have to be updated
+} osd_text_font_t;
 
 //////////////////////////////////////////////////////////////////
 // local
 static sem_t osd_semaphore;
 static osd_resource_t is_fhd;
-static fc_variant_t g_fc_variant_type = FC_VARIANT_UNKNOWN;
+static osd_text_font_t text_fonts[OSD_RESOURCE_TOTAL];
+static void osd_text_font_update(uint8_t fhd);
 
 static uint16_t osd_buf_shadow[HD_VMAX][HD_HMAX];
 static char clock_date[32] = {"2023/08/10"},
@@ -449,6 +451,7 @@ static void osd_object_create_img(uint8_t fhd, lv_obj_t **obj, const char *img, 
 }
 
 #define TEXT_OUTLINE 2
+#define TEXT_MARGIN  (TEXT_OUTLINE + 2) // some letters are higher than the line
 
 // Draws a black outline below the text. The video only shows where a pixel is exactly
 // the background color, so the outline gets a hard edge: a soft one leaves a gray fringe.
@@ -456,7 +459,7 @@ static void osd_text_outline_cb(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
 
     if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
-        lv_event_set_ext_draw_size(e, TEXT_OUTLINE);
+        lv_event_set_ext_draw_size(e, TEXT_MARGIN);
         return;
     }
 
@@ -464,7 +467,7 @@ static void osd_text_outline_cb(lv_event_t *e) {
         return;
 
     lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
-    const uint8_t video = lv_obj_get_style_bg_color(lv_scr_act(), 0).ch.red;
+    const uint8_t video = lv_obj_get_style_bg_color(lv_obj_get_parent(obj), 0).ch.red;
     lv_draw_label_dsc_t dsc;
     lv_area_t content, area;
 
@@ -484,7 +487,7 @@ static void osd_text_outline_cb(lv_event_t *e) {
     }
 
     lv_area_copy(&area, &content);
-    lv_area_increase(&area, TEXT_OUTLINE, TEXT_OUTLINE);
+    lv_area_increase(&area, TEXT_MARGIN, TEXT_MARGIN);
     if (!_lv_area_intersect(&area, &area, ctx->clip_area))
         return;
 
@@ -508,21 +511,6 @@ static void osd_object_create_label(uint8_t fhd, lv_obj_t **obj, char *text, set
     osd_object_set_pos(fhd, *obj, pos);
 
     lv_obj_set_style_text_color(*obj, lv_color_make(255, 255, 255), 0);
-
-    switch (g_fc_variant_type) {
-    case FC_VARIANT_ARDU:
-    case FC_VARIANT_BTFL:
-    case FC_VARIANT_EMUF:
-    case FC_VARIANT_INAV:
-        lv_obj_set_style_text_font(*obj, &conthrax_26, 0);
-        break;
-    case FC_VARIANT_QUIC:
-        lv_obj_set_style_text_font(*obj, &robotomono_26, 0);
-        break;
-    default:
-        lv_obj_set_style_text_font(*obj, &lv_font_montserrat_26, 0);
-        break;
-    }
 }
 
 void osd_show(bool show) {
@@ -731,6 +719,11 @@ void osd_hdzero_update(void) {
     if (fhd_change())
         return;
 
+    for (int fhd = 0; fhd < OSD_RESOURCE_TOTAL; fhd++) {
+        if (text_fonts[fhd].changed)
+            osd_text_font_update(fhd);
+    }
+
     // if the user is in the osd element position settings, show all elements
     if (g_app_state == APP_STATE_OSD_ELEMENT_PREV) {
         // show actual value so text length is correct, to make it easier to position
@@ -868,6 +861,51 @@ static int draw_osd_on_screen(uint8_t row, uint8_t col) {
     return 0;
 }
 
+// Places AM/PM next to the time
+static void osd_clock_format_set_pos(uint8_t fhd) {
+    setting_osd_goggle_element_positions_t position = g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position;
+    position.mode_4_3.x += clock_format_offsets[fhd];
+    position.mode_16_9.x += clock_format_offsets[fhd];
+    osd_object_set_pos(fhd, g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], &position);
+}
+
+static void osd_text_font_update(uint8_t fhd) {
+    osd_text_font_t *text = &text_fonts[fhd];
+    const lv_font_t *font = NULL;
+    lv_point_t size;
+
+    text->changed = false;
+    if (text->from_glyphs) {
+        if (fhd)
+            font = osd_font_from_glyphs(fhd, &osdFont_fhd[0][0][0][0], OSD_WIDTH_FHD, OSD_HEIGHT_FHD, text->font);
+        else
+            font = osd_font_from_glyphs(fhd, &osdFont_hd[0][0][0][0], OSD_WIDTH_HD, OSD_HEIGHT_HD, text->font);
+    }
+    if (!font)
+        font = text->font;
+
+    lv_obj_t *labels[] = {
+        g_osd_hdzero.battery_voltage[fhd],
+        g_osd_hdzero.clock[fhd][OSD_CLOCK_DATE],
+        g_osd_hdzero.clock[fhd][OSD_CLOCK_TIME],
+        g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT],
+        g_osd_hdzero.channel[fhd],
+        g_osd_hdzero.osd_tempe[fhd][0],
+        g_osd_hdzero.osd_tempe[fhd][1],
+        g_osd_hdzero.osd_tempe[fhd][2],
+    };
+    for (int i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
+        if (labels[i])
+            lv_obj_set_style_text_font(labels[i], font, 0);
+    }
+
+    // next to the widest time, so that it does not move; positions are those of the 720p video
+    lv_txt_get_size(&size, "00:00:00", font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    size.x += fhd ? 9 : 6;
+    clock_format_offsets[fhd] = fhd ? size.x * 2 / 3 : size.x;
+    osd_clock_format_set_pos(fhd);
+}
+
 static void embedded_osd_init(uint8_t fhd) {
     char buf[128];
     lv_obj_t *so;
@@ -899,11 +937,7 @@ static void embedded_osd_init(uint8_t fhd) {
     osd_object_create_label(fhd, &g_osd_hdzero.clock[fhd][OSD_CLOCK_TIME], clock_time, &g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.clock[fhd][OSD_CLOCK_TIME], lv_color_hex(0x010101), LV_PART_MAIN);
 
-    // Bind Clock Format Offset to Time
-    setting_osd_goggle_element_positions_t position = g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position;
-    position.mode_4_3.x += clock_format_offsets[fhd];
-    position.mode_16_9.x += clock_format_offsets[fhd];
-    osd_object_create_label(fhd, &g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], clock_format, &position, so);
+    osd_object_create_label(fhd, &g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], clock_format, &g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], lv_color_hex(0x010101), LV_PART_MAIN);
 
     osd_object_create_label(fhd, &g_osd_hdzero.channel[fhd], "CH:-- ", &g_setting.osd.element[OSD_GOGGLE_CHANNEL].position, so);
@@ -931,6 +965,8 @@ static void embedded_osd_init(uint8_t fhd) {
 
 #endif
     }
+
+    osd_text_font_update(fhd);
 }
 
 void osd_update_element_positions() {
@@ -945,10 +981,7 @@ void osd_update_element_positions() {
 
     osd_object_set_pos(is_fhd, g_osd_hdzero.clock[is_fhd][OSD_CLOCK_DATE], &g_setting.osd.element[OSD_GOGGLE_CLOCK_DATE].position);
     osd_object_set_pos(is_fhd, g_osd_hdzero.clock[is_fhd][OSD_CLOCK_TIME], &g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position);
-    setting_osd_goggle_element_positions_t position = g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position;
-    position.mode_4_3.x += clock_format_offsets[is_fhd];
-    position.mode_16_9.x += clock_format_offsets[is_fhd];
-    osd_object_set_pos(is_fhd, g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], &position);
+    osd_clock_format_set_pos(is_fhd);
 
     osd_object_set_pos(is_fhd, g_osd_hdzero.channel[is_fhd], &g_setting.osd.element[OSD_GOGGLE_CHANNEL].position);
     osd_object_set_pos(is_fhd, g_osd_hdzero.ant0[is_fhd], &g_setting.osd.element[OSD_GOGGLE_ANT0].position);
@@ -1158,47 +1191,25 @@ void load_fc_osd_font(uint8_t fhd) {
         snprintf(fp[2], sizeof(fp[2]), "%sBTFL_000.bmp", FC_OSD_LOCAL_PATH);
     }
 
-    // Optimized for runtime execution
-    if (0 == strncmp(fc_variant, "ARDU", sizeof(fc_variant))) {
-        g_fc_variant_type = FC_VARIANT_ARDU;
-    } else if (0 == strncmp(fc_variant, "BTFL", sizeof(fc_variant))) {
-        g_fc_variant_type = FC_VARIANT_BTFL;
-    } else if (0 == strncmp(fc_variant, "EMUF", sizeof(fc_variant))) {
-        g_fc_variant_type = FC_VARIANT_EMUF;
-    } else if (0 == strncmp(fc_variant, "INAV", sizeof(fc_variant))) {
-        g_fc_variant_type = FC_VARIANT_INAV;
-    } else if (0 == strncmp(fc_variant, "QUIC", sizeof(fc_variant))) {
-        g_fc_variant_type = FC_VARIANT_QUIC;
-    } else {
-        g_fc_variant_type = FC_VARIANT_UNKNOWN;
-    }
-
-    // Bind Clock format to time OSD offsets
-    switch (g_fc_variant_type) {
-    case FC_VARIANT_ARDU:
-    case FC_VARIANT_BTFL:
-    case FC_VARIANT_EMUF:
-    case FC_VARIANT_INAV:
-        clock_format_offsets[OSD_RESOURCE_720] = 150;
-        clock_format_offsets[OSD_RESOURCE_1080] = 100;
-        break;
-    case FC_VARIANT_QUIC:
-        clock_format_offsets[OSD_RESOURCE_720] = 140;
-        clock_format_offsets[OSD_RESOURCE_1080] = 90;
-        break;
-    default:
-        clock_format_offsets[OSD_RESOURCE_720] = 124;
-        clock_format_offsets[OSD_RESOURCE_1080] = 74;
-        break;
-    }
-
     for (i = 0; i < 3; i++) {
         if (!load_fc_osd_font_bmp(fp[i], fhd)) {
             LOGI(" succecss!");
-            return;
+            break;
         } else
             LOGE(" failed!");
     }
+
+    // The goggle has fonts like those that come with it, for others the glyphs are used
+    const bool is_quic = !strcmp(fc_variant, "QUIC");
+    const bool is_conthrax = !strcmp(fc_variant, "ARDU") || !strcmp(fc_variant, "BTFL") || !strcmp(fc_variant, "INAV");
+    osd_text_font_t *text = &text_fonts[fhd ? OSD_RESOURCE_1080 : OSD_RESOURCE_720];
+
+    if (i == 1 && is_quic)
+        text->font = fhd ? &robotomono_26 : &robotomono_18;
+    else
+        text->font = fhd ? &conthrax_26 : &conthrax_18;
+    text->from_glyphs = i == 0 || (i == 1 && !is_quic && !is_conthrax);
+    text->changed = true;
 }
 
 void osd_shadow_clear(void) {
