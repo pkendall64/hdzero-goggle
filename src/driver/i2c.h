@@ -4,9 +4,11 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 void iic_init();
+bool i2c_is_blocked(int port); // whether the last transfers all timed out
 uint8_t i2c_read(int port, uint8_t slave_address, uint8_t addr);
 int i2c_write(int port, uint8_t slave_address, uint8_t addr, uint8_t val);
 

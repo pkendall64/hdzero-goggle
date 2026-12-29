@@ -54,6 +54,7 @@ SDL_mutex *global_sdl_mutex;
 #include "ui/ui_main_menu.h"
 #include "ui/ui_osd_element_pos.h"
 #include "ui/ui_porting.h"
+#include "ui/ui_restart_warning.h"
 #include "ui/ui_statusbar.h"
 #include "ui/ui_tuner.h"
 #include "util/sdcard.h"
@@ -128,15 +129,17 @@ void start_running(void) {
         enable_esp32();
 }
 
-static void device_init(void) {
+// Returns whether the motion sensor works
+static bool device_init(void) {
     self_test();
-    enable_bmi270();
+    const bool has_motion_sensor = enable_bmi270();
     IT66021_init();
     IT66121_init();
     TP2825_init(1, g_setting.source.analog_format);
     DM5680_req_ver();
     fans_top_setspeed(g_setting.fans.top_speed);
     rtc6715.check_hw_ver();
+    return has_motion_sensor;
 }
 
 void lvgl_init() {
@@ -183,10 +186,11 @@ int main(int argc, char *argv[]) {
     mcp3021_init();
     input_device_init();
     hw_stat_init();
-    device_init();
+    const bool has_motion_sensor = device_init();
+    const bool is_sensor_port_blocked = i2c_is_blocked(1);
     esp32_init();
     elrs_init();
-    ht_init();
+    ht_init(has_motion_sensor);
     beep_init();
     module_init();
 
@@ -210,6 +214,10 @@ int main(int argc, char *argv[]) {
     } else {
         ht_disable();
     }
+
+    // Only a restart helps, the battery driver could not load either
+    if (is_sensor_port_blocked)
+        ui_restart_warning_show();
 
     // 7. Start threads
     g_bootup_sdcard_state = sdcard_mounted() ? 1 : 0;

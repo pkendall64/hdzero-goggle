@@ -6,6 +6,7 @@
 
 /******************************************************************************/
 /*!                 Header Files                                              */
+#include <stdbool.h>
 #include <stdio.h>
 #include <log/log.h>
 #include "bmi270.h"
@@ -60,7 +61,7 @@ static float lsb_to_dps(int16_t val, float dps, uint8_t bit_width);
 //local: bmi2_dev 
 static struct bmi2_dev bmi2_dev;
 
-void init_bmi270()
+bool init_bmi270()
 {
 	    /* Status of api are returned to this variable. */
     int8_t rslt;
@@ -72,14 +73,18 @@ void init_bmi270()
     rslt = bmi270_init(&bmi2_dev);
     bmi2_error_codes_print_result(rslt);
     LOGI("init_bmi270 done.");
+    return rslt == BMI2_OK;
 }
 
-void enable_bmi270()
+bool enable_bmi270()
 {
     int8_t rslt;
     uint8_t sensor_list[2] = { BMI2_ACCEL, BMI2_GYRO };
 
-    init_bmi270();
+    if (!init_bmi270()) {
+        LOGE("[Error] BMI270 not found.");
+        return false;
+    }
     rslt = set_accel_gyro_config(&bmi2_dev);
     bmi2_error_codes_print_result(rslt);
     if (rslt == BMI2_OK) {
@@ -89,6 +94,7 @@ void enable_bmi270()
     }
     else
         LOGE("[Error] BMI270 failed.");
+    return rslt == BMI2_OK;
 }
 
 void disable_bmi270()
@@ -117,15 +123,19 @@ float gyr_to_dps(int16_t gyr)
     return lsb_to_dps(gyr, 2000, bmi2_dev.resolution);
 }
 
-void get_bmi270(struct bmi2_sens_data* sensor_data)
+bool get_bmi270(struct bmi2_sens_data* sensor_data)
 {
     int8_t rslt,ready=0;
     uint16_t int_status = 0;
 
-	while(!ready){
+	// There should be new data after 5 ms, and each try takes a part of a millisecond
+	for (int tries = 0; !ready; tries++) {
+	    if (tries == 100)
+	        return false;
 	    /* To get the data ready interrupt status of accel and gyro. */
 	    rslt = bmi2_get_int_status(&int_status, &bmi2_dev);
-	    bmi2_error_codes_print_result(rslt);
+	    if (rslt != BMI2_OK)
+	        return false;
 	
 	    /* To check the data ready interrupt status and print the status for 10 samples. */
 	    if ((int_status & BMI2_ACC_DRDY_INT_MASK) && (int_status & BMI2_GYR_DRDY_INT_MASK)) {
@@ -164,6 +174,7 @@ void get_bmi270(struct bmi2_sens_data* sensor_data)
 	        ready = 1;
 		}
 	}
+	return true;
 }
 
 /*!

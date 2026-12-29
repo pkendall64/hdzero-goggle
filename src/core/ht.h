@@ -49,7 +49,7 @@ typedef struct {
 
 } ht_data_t;
 
-void ht_init();
+void ht_init(bool has_sensor);
 void ht_enable();
 void ht_disable();
 void ht_detect_motion();

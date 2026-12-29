@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +41,7 @@ static ht_data_t ht_data;
 static const uint8_t frame_period = 10;
 static const uint8_t sync_len = 200;
 
+static bool has_sensor = false;
 static bool has_motion_data = false;
 static bool is_moving = true;
 
@@ -178,16 +180,17 @@ void ht_detect_motion() {
     }
 }
 
-static void get_imu_data() {
+static bool get_imu_data() {
     static int dec_cnt = 0;
 
 #ifndef EMULATOR_BUILD
-    get_bmi270(&ht_data.sensor_data);
+    if (!get_bmi270(&ht_data.sensor_data))
+        return false;
 #endif
 
     dec_cnt++;
     if (dec_cnt != AHRS_UPDATE_FREQUENCY)
-        return; // calibrate dec_cnt to make sure the following code runs at 1Hz
+        return true; // calibrate dec_cnt to make sure the following code runs at 1Hz
     dec_cnt = 0;
 
     static struct bmi2_sens_axes_data gyr_last;
@@ -204,16 +207,23 @@ static void get_imu_data() {
     gyr_last = ht_data.sensor_data.gyr;
 
     has_motion_data = true;
+    return true;
 }
 
 static void timer_callback_imu(union sigval timer_data) {
-    get_imu_data();
-    calculate_orientation();
+    // Each call has its own thread. When the sensor is slow they must not pile up.
+    static pthread_mutex_t busy = PTHREAD_MUTEX_INITIALIZER;
+    if (pthread_mutex_trylock(&busy) != 0)
+        return;
+    if (get_imu_data())
+        calculate_orientation();
+    pthread_mutex_unlock(&busy);
 }
 
 /////////////////////////////////////////////////////////////////////////////////
 // HT function
-void ht_init() {
+void ht_init(bool sensor) {
+    has_sensor = sensor;
     ht_data.tiltAngle = 0;
     ht_data.rollAngle = 0;
     ht_data.panAngle = 0;
@@ -240,6 +250,11 @@ void ht_init() {
     ht_data.gyr_offset[0] = g_setting.ht.gyr_x;
     ht_data.gyr_offset[1] = g_setting.ht.gyr_y;
     ht_data.gyr_offset[2] = g_setting.ht.gyr_z;
+
+    if (!has_sensor) {
+        LOGE("No motion sensor, head tracking is not available");
+        return;
+    }
 
     // start timer
     timer_t timerId = 0;
@@ -294,6 +309,9 @@ static void calc_acc(float *accAngle) // in G
 }
 
 void ht_calibrate() {
+    if (!has_sensor)
+        return;
+
     LOGI("HT calibration...");
     ht_data.acc_offset[0] = ht_data.acc_offset[1] = ht_data.acc_offset[2] = 0;
     ht_data.gyr_offset[0] = ht_data.gyr_offset[1] = ht_data.gyr_offset[2] = 0;

@@ -56,6 +56,7 @@
 #include "ui/ui_main_menu.h"
 #include "ui/ui_osd_element_pos.h"
 #include "ui/ui_porting.h"
+#include "ui/ui_restart_warning.h"
 #include "ui/ui_tuner.h"
 
 #include "module/module.h"
@@ -287,10 +288,24 @@ void (*roller_callback)(uint8_t key) = &tune_channel;
 static void roller_up(void);
 static void roller_down(void);
 
+// The first input after the warning only closes it
+static bool close_restart_warning(void) {
+    if (g_scanning || g_app_state == APP_STATE_SLEEP)
+        return false;
+
+    pthread_mutex_lock(&lvgl_mutex);
+    const bool was_shown = ui_restart_warning_close();
+    pthread_mutex_unlock(&lvgl_mutex);
+    return was_shown;
+}
+
 static void btn_press(void) // long press left key
 {
     LOGI("btn_press (%d)", g_app_state);
     if (g_scanning || (g_init_done != 1)) // no long pree Enter before done with init
+        return;
+
+    if (close_restart_warning())
         return;
 
     if (g_app_state == APP_STATE_USER_INPUT_DISABLED)
@@ -359,6 +374,9 @@ static void btn_click(void) // short press enter key
     if (g_init_done != 1) // no short pree Enter before done with init
         return;
 
+    if (close_restart_warning())
+        return;
+
     if (g_app_state == APP_STATE_USER_INPUT_DISABLED)
         return;
 
@@ -413,6 +431,9 @@ static void btn_click(void) // short press enter key
 
 void rbtn_click(right_button_t click_type) {
     if (g_init_done != 1)
+        return;
+
+    if (close_restart_warning())
         return;
 
     if (g_app_state == APP_STATE_USER_INPUT_DISABLED)
@@ -491,6 +512,9 @@ static void roller_up(void) {
     if (g_init_done == 0) // disable roller before init done
         return;
 
+    if (close_restart_warning())
+        return;
+
     if (g_app_state == APP_STATE_USER_INPUT_DISABLED)
         return;
 
@@ -524,6 +548,9 @@ static void roller_down(void) {
         return;
 
     if (g_init_done == 0) // disable roller before init done
+        return;
+
+    if (close_restart_warning())
         return;
 
     if (g_app_state == APP_STATE_USER_INPUT_DISABLED)
