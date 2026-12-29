@@ -58,7 +58,6 @@ SDL_mutex *global_sdl_mutex;
 #include "ui/ui_tuner.h"
 #include "util/sdcard.h"
 
-int gif_cnt = 0;
 
 static void *thread_autoscan(void *ptr) {
     for (;;) {
@@ -217,9 +216,6 @@ int main(int argc, char *argv[]) {
     start_running();
     create_threads();
 
-    // 8. Synthetic counter for gif refresh
-    gif_cnt = 0;
-
     // Head alarm
     head_alarm_init();
 
@@ -243,7 +239,6 @@ int main(int argc, char *argv[]) {
         source_status_timer();
         pthread_mutex_unlock(&lvgl_mutex);
         usleep(5000);
-        gif_cnt++;
     }
     return 0;
 }

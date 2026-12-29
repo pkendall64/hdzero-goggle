@@ -161,6 +161,11 @@ utilities/ui-shots.py run build_emu/HDZGOGGLE build_emu/after
 utilities/ui-shots.py compare build_emu/before build_emu/after
 ```
 
+### OSD icons
+
+The icons of the goggle OSD are drawn by `utilities/osd-icons.py`, which needs ImageMagick 7.
+Change them there and run it, rather than editing the bitmaps: it writes both the 720p and the 1080p set.
+
 ## Support and Developer Channels
 
 Join the official Discord server here:

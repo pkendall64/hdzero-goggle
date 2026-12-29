@@ -64,7 +64,6 @@ static int clock_format_offsets[OSD_RESOURCE_TOTAL];
 
 extern lv_style_t style_osd;
 extern pthread_mutex_t lvgl_mutex;
-extern int gif_cnt;
 
 // Use SDCARD for Embedded Glyph if the glyph exists otherwise use goggle FS
 void osd_resource_path(char *buf, const char *fmt, osd_resource_t osd_resource_type, ...) {
@@ -192,17 +191,26 @@ void osd_rec_show(bool bShow) {
 #endif
 }
 
-void osd_battery_low_show() {
+// Loads the picture only when it appears, otherwise it never gets to flash.
+static void osd_warning_show(lv_obj_t *obj, const char *gif) {
     char buf[128];
+
+    if (!lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
+        return;
+
+    osd_resource_path(buf, "%s", is_fhd, gif);
+    lv_gif_set_src(obj, buf);
+    lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+
+void osd_battery_low_show() {
     if (g_setting.power.warning_type == SETTING_POWER_WARNING_TYPE_BEEP) { // Beep only
         lv_obj_add_flag(g_osd_hdzero.battery_low[is_fhd], LV_OBJ_FLAG_HIDDEN);
         return;
     }
 
     if (battery_is_low() && g_setting.osd.element[OSD_GOGGLE_BATTERY_LOW].show) {
-        osd_resource_path(buf, "%s", is_fhd, lowBattery_gif);
-        lv_gif_set_src(g_osd_hdzero.battery_low[is_fhd], buf);
-        lv_obj_clear_flag(g_osd_hdzero.battery_low[is_fhd], LV_OBJ_FLAG_HIDDEN);
+        osd_warning_show(g_osd_hdzero.battery_low[is_fhd], lowBattery_gif);
     } else
         lv_obj_add_flag(g_osd_hdzero.battery_low[is_fhd], LV_OBJ_FLAG_HIDDEN);
 }
@@ -218,7 +226,7 @@ void osd_battery_voltage_show(bool bShow) {
     lv_label_set_text(g_osd_hdzero.battery_voltage[is_fhd], buf);
 
     if (battery_is_low())
-        lv_obj_set_style_text_color(g_osd_hdzero.battery_voltage[is_fhd], lv_color_make(255, 0, 0), 0);
+        lv_obj_set_style_text_color(g_osd_hdzero.battery_voltage[is_fhd], lv_color_hex(0xFF5A4F), 0); // as the red of the icons
     else
         lv_obj_set_style_text_color(g_osd_hdzero.battery_voltage[is_fhd], lv_color_make(255, 255, 255), 0);
 
@@ -276,11 +284,8 @@ void osd_topfan_show(bool bShow) {
 }
 
 void osd_vrxtemp_show() {
-    char buf[128];
     if (g_temperature.is_overheat && g_setting.osd.element[OSD_GOGGLE_VRX_TEMP].show) {
-        osd_resource_path(buf, "%s", is_fhd, VrxTemp7_gif);
-        lv_gif_set_src(g_osd_hdzero.vrx_temp[is_fhd], buf);
-        lv_obj_clear_flag(g_osd_hdzero.vrx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
+        osd_warning_show(g_osd_hdzero.vrx_temp[is_fhd], VrxTemp7_gif);
     } else
         lv_obj_add_flag(g_osd_hdzero.vrx_temp[is_fhd], LV_OBJ_FLAG_HIDDEN);
 }
@@ -443,9 +448,63 @@ static void osd_object_create_img(uint8_t fhd, lv_obj_t **obj, const char *img, 
     osd_object_set_pos(fhd, *obj, pos);
 }
 
+#define TEXT_OUTLINE 2
+
+// Draws a black outline below the text. The video only shows where a pixel is exactly
+// the background color, so the outline gets a hard edge: a soft one leaves a gray fringe.
+static void osd_text_outline_cb(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target(e);
+
+    if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
+        lv_event_set_ext_draw_size(e, TEXT_OUTLINE);
+        return;
+    }
+
+    if (lv_obj_get_style_text_opa(obj, 0) < LV_OPA_COVER) // faded in the position editor
+        return;
+
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+    const uint8_t video = lv_obj_get_style_bg_color(lv_scr_act(), 0).ch.red;
+    lv_draw_label_dsc_t dsc;
+    lv_area_t content, area;
+
+    lv_draw_label_dsc_init(&dsc);
+    lv_obj_init_draw_label_dsc(obj, LV_PART_MAIN, &dsc);
+    dsc.color = lv_color_black();
+    lv_obj_get_content_coords(obj, &content);
+
+    for (int y = -TEXT_OUTLINE; y <= TEXT_OUTLINE; y++) {
+        for (int x = -TEXT_OUTLINE; x <= TEXT_OUTLINE; x++) {
+            if (abs(x) + abs(y) > TEXT_OUTLINE + 1 || (!x && !y))
+                continue;
+            lv_area_copy(&area, &content);
+            lv_area_move(&area, x, y);
+            lv_draw_label(ctx, &dsc, &area, lv_label_get_text(obj), NULL);
+        }
+    }
+
+    lv_area_copy(&area, &content);
+    lv_area_increase(&area, TEXT_OUTLINE, TEXT_OUTLINE);
+    if (!_lv_area_intersect(&area, &area, ctx->clip_area))
+        return;
+
+    const lv_coord_t stride = lv_area_get_width(ctx->buf_area);
+    for (lv_coord_t y = area.y1; y <= area.y2; y++) {
+        lv_color_t *px = (lv_color_t *)ctx->buf + (y - ctx->buf_area->y1) * stride + area.x1 - ctx->buf_area->x1;
+        for (lv_coord_t x = area.x1; x <= area.x2; x++, px++) {
+            if (px->ch.red != px->ch.green || px->ch.red != px->ch.blue || px->ch.red >= video)
+                continue;
+            *px = px->ch.red < video / 2 ? lv_color_black() : lv_color_make(video, video, video);
+        }
+    }
+}
+
 static void osd_object_create_label(uint8_t fhd, lv_obj_t **obj, char *text, setting_osd_goggle_element_positions_t *pos, lv_obj_t *so) {
     *obj = lv_label_create(so);
     lv_label_set_text(*obj, text);
+    lv_obj_add_event_cb(*obj, osd_text_outline_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL);
+    lv_obj_add_event_cb(*obj, osd_text_outline_cb, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+    lv_obj_refresh_ext_draw_size(*obj);
     osd_object_set_pos(fhd, *obj, pos);
 
     lv_obj_set_style_text_color(*obj, lv_color_make(255, 255, 255), 0);
@@ -711,11 +770,7 @@ void osd_hdzero_update(void) {
     osd_battery_voltage_show(g_setting.osd.is_visible);
     osd_clock_show(g_setting.osd.is_visible);
 
-    if (gif_cnt % 10 == 0) { // delay needed to allow gif to flash
-        osd_resource_path(buf, "%s", is_fhd, VrxTemp7_gif);
-        lv_gif_set_src(g_osd_hdzero.vrx_temp[is_fhd], buf);
-        osd_vrxtemp_show();
-    }
+    osd_vrxtemp_show();
 
     if (showRXOSD && source_is_hdzero && g_osd_hdzero.vtx_temp[is_fhd]) {
         if (vtxTempInfo & 0x80) {
@@ -745,11 +800,7 @@ void osd_hdzero_update(void) {
     osd_analog_rssi_show(showRXOSD && source_is_analog);
 #endif
 
-    if (gif_cnt % 10 == 0) { // delay needed to allow gif to flash
-        osd_resource_path(buf, "%s", is_fhd, lowBattery_gif);
-        lv_gif_set_src(g_osd_hdzero.battery_low[is_fhd], buf);
-        osd_battery_low_show();
-    }
+    osd_battery_low_show();
 
     osd_resource_path(buf, "ant%d.bmp", is_fhd, RSSI2Ant(rx_status[0].rx_rssi[1]));
     lv_img_set_src(g_osd_hdzero.ant0[is_fhd], buf);
@@ -824,22 +875,22 @@ static void embedded_osd_init(uint8_t fhd) {
     fhd &= 1;
     so = scr_osd[fhd];
 
-    osd_resource_path(buf, "%s", is_fhd, fan1_bmp);
+    osd_resource_path(buf, "%s", fhd, fan1_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.topfan_speed[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_TOPFAN_SPEED].position, so);
 
-    osd_resource_path(buf, "%s", is_fhd, VtxTemp1_bmp);
+    osd_resource_path(buf, "%s", fhd, VtxTemp1_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.vtx_temp[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_VTX_TEMP].position, so);
 
-    osd_resource_path(buf, "%s", is_fhd, lowBattery_gif);
+    osd_resource_path(buf, "%s", fhd, lowBattery_gif);
     osd_object_create_gif(fhd, &g_osd_hdzero.battery_low[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_BATTERY_LOW].position, so);
 
     osd_object_create_label(fhd, &g_osd_hdzero.battery_voltage[fhd], "1S 0.0V", &g_setting.osd.element[OSD_GOGGLE_BATTERY_VOLTAGE].position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.battery_voltage[fhd], lv_color_hex(0x010101), LV_PART_MAIN);
 
-    osd_resource_path(buf, "%s", is_fhd, VrxTemp7_gif);
+    osd_resource_path(buf, "%s", fhd, VrxTemp7_gif);
     osd_object_create_gif(fhd, &g_osd_hdzero.vrx_temp[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_VRX_TEMP].position, so);
 
-    osd_resource_path(buf, "%s", is_fhd, LLOCK_bmp);
+    osd_resource_path(buf, "%s", fhd, LLOCK_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.latency_lock[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_LATENCY_LOCK].position, so);
 
     osd_object_create_label(fhd, &g_osd_hdzero.clock[fhd][OSD_CLOCK_DATE], clock_date, &g_setting.osd.element[OSD_GOGGLE_CLOCK_DATE].position, so);
@@ -850,8 +901,8 @@ static void embedded_osd_init(uint8_t fhd) {
 
     // Bind Clock Format Offset to Time
     setting_osd_goggle_element_positions_t position = g_setting.osd.element[OSD_GOGGLE_CLOCK_TIME].position;
-    position.mode_4_3.x += clock_format_offsets[is_fhd];
-    position.mode_16_9.x += clock_format_offsets[is_fhd];
+    position.mode_4_3.x += clock_format_offsets[fhd];
+    position.mode_16_9.x += clock_format_offsets[fhd];
     osd_object_create_label(fhd, &g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], clock_format, &position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.clock[fhd][OSD_CLOCK_FORMAT], lv_color_hex(0x010101), LV_PART_MAIN);
 
@@ -859,13 +910,13 @@ static void embedded_osd_init(uint8_t fhd) {
     lv_obj_set_style_bg_color(g_osd_hdzero.channel[fhd], lv_color_hex(0x010101), LV_PART_MAIN);
     channel_osd_mode = 0;
 
-    osd_resource_path(buf, "%s", is_fhd, noSdcard_bmp);
+    osd_resource_path(buf, "%s", fhd, noSdcard_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.sd_rec[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_SD_REC].position, so);
 
-    osd_resource_path(buf, "%s", is_fhd, VLQ1_bmp);
+    osd_resource_path(buf, "%s", fhd, VLQ1_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.vlq[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_VLQ].position, so);
 
-    osd_resource_path(buf, "%s", is_fhd, ant1_bmp);
+    osd_resource_path(buf, "%s", fhd, ant1_bmp);
     osd_object_create_img(fhd, &g_osd_hdzero.ant0[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_ANT0].position, so);
     osd_object_create_img(fhd, &g_osd_hdzero.ant1[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_ANT1].position, so);
     osd_object_create_img(fhd, &g_osd_hdzero.ant2[fhd], buf, &g_setting.osd.element[OSD_GOGGLE_ANT2].position, so);
